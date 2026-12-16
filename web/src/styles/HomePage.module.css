@@ -1,8 +1,13 @@
 /* Home: name, links, art piece, then the mailing list signup. */
 
+/* The site header, in the same column as on every other page. */
+.top {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-9) var(--space-6) 0;
+}
+
 .page {
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -137,6 +142,10 @@
 }
 
 @media (max-width: 640px) {
+  .top {
+    padding: var(--space-6) var(--space-4) 0;
+  }
+
   .page {
     padding-top: var(--space-8);
   }

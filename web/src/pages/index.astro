@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro'
+import Header from '../components/Header.astro'
 import SignupForm from '../components/SignupForm.astro'
 import { SITE, PERSON } from '../lib/site'
 import styles from '../styles/HomePage.module.css'
@@ -13,10 +14,15 @@ const jsonLd = [
 ]
 ---
 <BaseLayout path="/" jsonLd={jsonLd}>
+  <div class={styles.top}>
+    <Header />
+  </div>
   <div class={styles.page}>
     <header class={styles.intro}>
-      <h1 class={styles.name}>{SITE.name}</h1>
-      <p class={styles.tagline}>{SITE.tagline}</p>
+      <h1 class={styles.name}>jamescq</h1>
+      <p class={styles.tagline}>
+        software and tinkering and art. founding eng @ <a href="https://thetrove.io">trove</a>
+      </p>
       <nav class={styles.nav}>
         <a href="/blog">Blog</a>
         {SITE.links.map(link => <a href={link.href}>{link.label} ↗</a>)}
