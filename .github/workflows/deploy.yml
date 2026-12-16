@@ -57,8 +57,18 @@ jobs:
       # - Multi-platform builds (if you ever want ARM support)
       # - Better caching
       # - Build attestations (provenance)
+      #
+      # Docker Hub rate-limits GitHub's shared runners (401 and 429 errors),
+      # which blocked deploys. So BuildKit itself, and every Docker Hub image
+      # a Dockerfile names, is pulled through Google's mirror of Docker Hub.
+      # BuildKit falls back to Docker Hub for an image the mirror lacks.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # -----------------------------------------------------------------------
       # Authenticate to GitHub Container Registry
@@ -211,11 +221,23 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_KEY }}
           script: |
+            # Any failing line fails the deploy
+            set -euo pipefail
+
             echo "Waiting for services to be healthy..."
             sleep 10
 
-            # Check web frontend
-            curl -sf http://localhost:8081 > /dev/null && echo "✓ Web frontend is up" || exit 1
+            # Web: up and able to reach the API
+            curl -sf http://localhost:8081/healthz > /dev/null
+            # Home and blog are real HTML, not an empty shell
+            curl -sf http://localhost:8081/ | grep -q 'application/ld+json'
+            curl -sf http://localhost:8081/blog | grep -q '<h1'
+            # Feeds for search engines and readers
+            curl -sf http://localhost:8081/sitemap.xml | grep -q '<urlset'
+            curl -sf http://localhost:8081/rss.xml | grep -q '<rss'
+            # Unknown URLs are real 404s
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/definitely-not-a-page)" = 404
+            echo "✓ Web frontend is up"
 
             # Check API health endpoint
             curl -sf http://localhost:8082/api/health > /dev/null && echo "✓ API is up" || exit 1

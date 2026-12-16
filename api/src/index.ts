@@ -226,7 +226,7 @@ app.get('/api/journal/public', async (c) => {
   const offset = (page - 1) * limit
 
   const [posts, countResult] = await Promise.all([
-    sql`SELECT slug, title, content, excerpt, published_at
+    sql`SELECT slug, title, content, excerpt, published_at, updated_at
         FROM journal.entries
         WHERE is_public = true AND published_at IS NOT NULL
         ORDER BY published_at DESC
@@ -240,6 +240,7 @@ app.get('/api/journal/public', async (c) => {
     title: p.title,
     excerpt: p.excerpt || generateExcerpt(p.content),
     published_at: p.published_at,
+    updated_at: p.updated_at,
     reading_time: calculateReadingTime(p.content),
   }))
 
@@ -250,7 +251,7 @@ app.get('/api/journal/slug/:slug', async (c) => {
   const slug = c.req.param('slug')
 
   const entries = await sql`
-    SELECT slug, title, content, excerpt, published_at
+    SELECT slug, title, content, excerpt, published_at, updated_at
     FROM journal.entries
     WHERE slug = ${slug} AND is_public = true AND published_at IS NOT NULL
   `
@@ -267,6 +268,7 @@ app.get('/api/journal/slug/:slug', async (c) => {
       content: p.content,
       excerpt: p.excerpt || generateExcerpt(p.content),
       published_at: p.published_at,
+      updated_at: p.updated_at,
       reading_time: calculateReadingTime(p.content),
     },
   })

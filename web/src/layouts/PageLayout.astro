@@ -1,0 +1,16 @@
+---
+// Public pages other than home: the SEO head from BaseLayout, plus the site
+// header and footer. Takes the same props as BaseLayout.
+import BaseLayout from './BaseLayout.astro'
+import Header from '../components/Header.astro'
+import styles from '../app/Layout.module.css'
+---
+<BaseLayout {...Astro.props}>
+  <div class={styles.app}>
+    <main class={styles.main}>
+      <Header />
+      <slot />
+    </main>
+    <footer class={styles.footer}>jamescq.com</footer>
+  </div>
+</BaseLayout>

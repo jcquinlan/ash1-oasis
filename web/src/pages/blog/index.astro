@@ -1,0 +1,50 @@
+---
+import PageLayout from '../../layouts/PageLayout.astro'
+import PostCard from '../../components/PostCard.astro'
+import { getPosts } from '../../lib/api'
+import styles from '../../styles/BlogFeedPage.module.css'
+
+const PAGE_SIZE = 10
+
+// ?page=2 and up. Anything that is not a whole number above 0 means page 1.
+const page = Math.max(1, parseInt(Astro.url.searchParams.get('page') ?? '') || 1)
+const { posts, total } = await getPosts(page, PAGE_SIZE)
+
+// A page past the end is a 404. An empty first page is just an empty blog.
+if (posts.length === 0 && page > 1) return Astro.rewrite('/404')
+
+const pageUrl = (n: number) => (n === 1 ? '/blog' : `/blog?page=${n}`)
+const hasOlder = page * PAGE_SIZE < total
+---
+<PageLayout title="Blog" description="Posts by James Quinlan." path={pageUrl(page)}>
+  <div class={styles.feed}>
+    <h1 class={styles.heading}>Blog</h1>
+
+    {posts.length === 0 && <p class={styles.empty}>No posts yet.</p>}
+
+    {posts.map(post => <PostCard post={post} />)}
+
+    {(page > 1 || hasOlder) && (
+      <nav class="pages">
+        {page > 1 ? <a href={pageUrl(page - 1)} rel="prev">&larr; Newer</a> : <span />}
+        {hasOlder && <a href={pageUrl(page + 1)} rel="next">Older &rarr;</a>}
+      </nav>
+    )}
+  </div>
+</PageLayout>
+
+<style>
+  .pages {
+    display: flex;
+    justify-content: space-between;
+    margin-top: var(--space-5);
+    font-size: var(--text-sm);
+  }
+  .pages a {
+    color: var(--fg-muted);
+    text-decoration: none;
+  }
+  .pages a:hover {
+    color: var(--fg-base);
+  }
+</style>
