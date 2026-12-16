@@ -220,6 +220,9 @@ jobs:
             # The home page is real HTML with its SEO data, not an empty shell
             curl -sf http://localhost:8081/ | grep -q 'application/ld+json' && echo "✓ Home page is server-rendered" || exit 1
 
+            # The blog renders on the server from the API
+            curl -sf http://localhost:8081/blog | grep -q '<h1' && echo "✓ Blog is server-rendered" || exit 1
+
             # Check API health endpoint
             curl -sf http://localhost:8082/api/health > /dev/null && echo "✓ API is up" || exit 1
 

@@ -1,0 +1,72 @@
+---
+import PageLayout from '../../layouts/PageLayout.astro'
+import PostBody from '../../components/PostBody'
+import { getPost, formatDate } from '../../lib/api'
+import { PERSON } from '../../lib/site'
+import styles from '../../styles/BlogPostPage.module.css'
+
+const post = await getPost(Astro.params.slug!)
+if (!post) return Astro.rewrite('/404')
+
+const path = `/blog/${post.slug}`
+const url = new URL(path, Astro.site).href
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: post.title,
+  description: post.excerpt,
+  datePublished: post.published_at,
+  dateModified: post.updated_at,
+  author: PERSON,
+  mainEntityOfPage: url,
+  url,
+  image: new URL('/og-default.png', Astro.site).href,
+}
+---
+<PageLayout
+  title={post.title}
+  description={post.excerpt}
+  path={path}
+  ogType="article"
+  publishedTime={post.published_at}
+  modifiedTime={post.updated_at}
+  jsonLd={jsonLd}
+>
+  <article class={styles.page}>
+    <a href="/blog" class={styles.backLink}>&larr; Back to blog</a>
+
+    <header class={styles.header}>
+      <h1 class={styles.title}>{post.title}</h1>
+      <div class={styles.meta}>
+        <time datetime={post.published_at}>{formatDate(post.published_at)}</time>
+        <span class={styles.dot}>&middot;</span>
+        <span>{post.reading_time} min read</span>
+      </div>
+    </header>
+
+    <div class={styles.content}>
+      <PostBody content={post.content} />
+    </div>
+    <div id="post-end" data-slug={post.slug}></div>
+  </article>
+</PageLayout>
+
+<script>
+  // Analytics: send `blog_post_read` once, when the end of the post scrolls
+  // into view. A post that fits on one screen sends it straight away;
+  // `seconds_on_page` tells those apart.
+  import { track } from '../../scripts/analytics'
+
+  const end = document.querySelector<HTMLElement>('#post-end')!
+  const shownAt = Date.now()
+  const observer = new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting) return
+    track('blog_post_read', {
+      slug: end.dataset.slug!,
+      seconds_on_page: Math.round((Date.now() - shownAt) / 1000),
+    })
+    observer.disconnect()
+  })
+  observer.observe(end)
+</script>

@@ -159,6 +159,15 @@ describe('public blog API routes', () => {
     expect(slugSection).toContain('404')
   })
 
+  test('both blog responses include updated_at', () => {
+    // The site uses it for "last modified" in the sitemap and structured data.
+    const blogSection = indexSource.slice(
+      indexSource.indexOf("'/api/journal/public'"),
+      indexSource.indexOf("'/api/journal/:id'")
+    )
+    expect(blogSection.match(/updated_at: p\.updated_at/g)).toHaveLength(2)
+  })
+
   test('blog-helpers are imported', () => {
     expect(indexSource).toContain("from './blog-helpers'")
   })

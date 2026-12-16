@@ -21,12 +21,8 @@ export default function Layout() {
         <header className={styles.header}>
           <a href="/" className={styles.title}>jamescq</a>
           <nav className={styles.nav}>
-            <NavLink
-              to="/blog"
-              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
-            >
-              Blog
-            </NavLink>
+            {/* The blog is outside this React app, so this is a full page load. */}
+            <a href="/blog" className={styles.navLink}>Blog</a>
             {session && (
               <>
                 <NavLink

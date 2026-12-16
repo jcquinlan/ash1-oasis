@@ -1,0 +1,54 @@
+---
+// Header of the public pages. The signed-in app has its own, in app/Layout.tsx,
+// and shares these styles.
+import styles from '../app/Layout.module.css'
+import toggle from '../app/ui/components/ThemeToggle/ThemeToggle.module.css'
+
+const onBlog = Astro.url.pathname.startsWith('/blog')
+---
+<header class={styles.header}>
+  <a href="/" class={styles.title}>jamescq</a>
+  <nav class={styles.nav}>
+    <a href="/blog" class:list={[styles.navLink, onBlog && styles.navLinkActive]}>Blog</a>
+  </nav>
+  <div class={styles.headerActions}>
+    <button id="theme-toggle" type="button" class={toggle.toggle}>
+      <svg data-icon="light" class={toggle.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+      </svg>
+      <svg data-icon="dark" class={toggle.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="5" />
+        <line x1="12" y1="1" x2="12" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="23" />
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+        <line x1="1" y1="12" x2="3" y2="12" />
+        <line x1="21" y1="12" x2="23" y2="12" />
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+      </svg>
+    </button>
+    <a href="/login" class={styles.authButton}>Sign in</a>
+  </div>
+</header>
+
+<!-- Inline, so the right icon is showing before the header paints. -->
+<script is:inline>
+  (function() {
+    var button = document.getElementById('theme-toggle');
+    function show(theme) {
+      var next = theme === 'light' ? 'dark' : 'light';
+      button.querySelector('[data-icon=light]').style.display = theme === 'light' ? '' : 'none';
+      button.querySelector('[data-icon=dark]').style.display = theme === 'dark' ? '' : 'none';
+      button.title = 'Switch to ' + next + ' mode';
+      button.setAttribute('aria-label', button.title);
+    }
+    button.addEventListener('click', function() {
+      var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('jamescq-theme', theme);
+      show(theme);
+    });
+    show(document.documentElement.getAttribute('data-theme'));
+  })();
+</script>

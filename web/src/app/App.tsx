@@ -1,8 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './Layout'
 import RequireAuth from './components/RequireAuth'
-import BlogFeedPage from './pages/BlogFeedPage'
-import BlogPostPage from './pages/BlogPostPage'
 import DashboardPage from './pages/DashboardPage'
 import ProjectsPage from './pages/ProjectsPage'
 import ProjectDetailPage from './pages/ProjectDetailPage'
@@ -19,8 +17,6 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="blog" element={<BlogFeedPage />} />
-          <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="journal" element={<RequireAuth><JournalPage /></RequireAuth>} />
           <Route path="dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />

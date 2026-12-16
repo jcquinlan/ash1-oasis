@@ -1,0 +1,11 @@
+---
+// Shown when a page throws, for example when the API is down.
+import PageLayout from '../layouts/PageLayout.astro'
+import styles from '../styles/BlogPostPage.module.css'
+---
+<PageLayout title="Something went wrong" noindex>
+  <div class={styles.page}>
+    <h1 class={styles.notFound}>Something went wrong.</h1>
+    <a href="/" class={styles.backLink}>&larr; Back to home</a>
+  </div>
+</PageLayout>
