@@ -1,5 +1,4 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './Layout'
 import RequireAuth from './components/RequireAuth'
@@ -15,12 +14,13 @@ import JournalPage from './pages/JournalPage'
 import JournalEditPage from './pages/JournalEditPage'
 import LoginPage from './pages/LoginPage'
 import { trackOutboundLinks } from './analytics'
-import './index.css'
 
-trackOutboundLinks()
+// The React single-page app. Astro mounts it in the browser only
+// (client:only in AppShell.astro), so it is never rendered on the server.
+export default function App() {
+  useEffect(() => trackOutboundLinks(), [])
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+  return (
     <BrowserRouter>
       <Routes>
         <Route index element={<HomePage />} />
@@ -39,5 +39,5 @@ createRoot(document.getElementById('root')!).render(
         <Route path="journal/:id" element={<JournalEditPage />} />
       </Routes>
     </BrowserRouter>
-  </StrictMode>,
-)
+  )
+}

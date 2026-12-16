@@ -1,5 +1,5 @@
 // Site analytics with Umami (https://umami.is), self-hosted at a.jamescq.com.
-// The tracker is the <script> tag in index.html. It counts page views on its
+// The tracker is the <script> tag in src/layouts/BaseLayout.astro. It counts page views on its
 // own, including route changes, and sets no cookies.
 //
 // This file adds the custom events. If the tracker did not load (an ad

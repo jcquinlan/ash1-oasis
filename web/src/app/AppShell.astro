@@ -1,0 +1,9 @@
+---
+// The page every app route renders: the layout plus the React app, which
+// runs in the browser only.
+import BaseLayout from '../layouts/BaseLayout.astro'
+import App from './App'
+---
+<BaseLayout>
+  <App client:only="react" />
+</BaseLayout>
