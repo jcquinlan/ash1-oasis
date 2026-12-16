@@ -57,8 +57,18 @@ jobs:
       # - Multi-platform builds (if you ever want ARM support)
       # - Better caching
       # - Build attestations (provenance)
+      #
+      # Docker Hub rate-limits GitHub's shared runners (401 and 429 errors),
+      # which blocked deploys. So BuildKit itself, and every Docker Hub image
+      # a Dockerfile names, is pulled through Google's mirror of Docker Hub.
+      # BuildKit falls back to Docker Hub for an image the mirror lacks.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # -----------------------------------------------------------------------
       # Authenticate to GitHub Container Registry
