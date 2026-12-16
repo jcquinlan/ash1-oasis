@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authClient } from '../lib/auth-client'
+import { NO_ANALYTICS_FLAG } from '../analytics'
 import { Card, Button, Input } from '../ui'
 import styles from './LoginPage.module.css'
 
@@ -28,6 +29,8 @@ export default function LoginPage() {
       return
     }
 
+    // Only the site owner signs in, so stop counting this browser's visits.
+    localStorage.setItem(NO_ANALYTICS_FLAG, '1')
     navigate('/dashboard')
   }
 

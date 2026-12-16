@@ -14,7 +14,10 @@ import ProjectEditPage from './pages/ProjectEditPage'
 import JournalPage from './pages/JournalPage'
 import JournalEditPage from './pages/JournalEditPage'
 import LoginPage from './pages/LoginPage'
+import { initAnalytics } from './analytics'
 import './index.css'
+
+initAnalytics()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
