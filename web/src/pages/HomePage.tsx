@@ -9,7 +9,7 @@ const TAGLINE = 'One line about who I am and what I make.'
 // Apps and other sites. Each one is served outside this React app, so they are
 // plain links (a full page load), not router links.
 const EXTERNAL_LINKS = [
-  { label: 'Meridian', href: '/meridian/' },
+  { label: 'Meridian', href: 'https://meridian.jamescq.com' },
   { label: 'hungerquests.com', href: 'https://hungerquests.com' },
 ]
 // ────────────────────────────────────────────────────────────────────────────
