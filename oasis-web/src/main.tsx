@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './Layout'
 import RequireAuth from './components/RequireAuth'
+import HomePage from './pages/HomePage'
 import BlogFeedPage from './pages/BlogFeedPage'
 import BlogPostPage from './pages/BlogPostPage'
 import DashboardPage from './pages/DashboardPage'
@@ -19,8 +20,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        <Route index element={<HomePage />} />
         <Route element={<Layout />}>
-          <Route index element={<BlogFeedPage />} />
+          <Route path="blog" element={<BlogFeedPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="journal" element={<RequireAuth><JournalPage /></RequireAuth>} />
