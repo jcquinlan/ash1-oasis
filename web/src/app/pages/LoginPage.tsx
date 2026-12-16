@@ -1,16 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { authClient } from '../lib/auth-client'
-import { UMAMI_DISABLED_FLAG } from '../analytics'
+import { authClient, useSession } from '../lib/auth-client'
+import { UMAMI_DISABLED_FLAG } from '../../scripts/analytics'
 import { Card, Button, Input } from '../ui'
 import styles from './LoginPage.module.css'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const { data: session } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  // Already signed in: go straight to the dashboard.
+  useEffect(() => {
+    if (session) navigate('/dashboard', { replace: true })
+  }, [session, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

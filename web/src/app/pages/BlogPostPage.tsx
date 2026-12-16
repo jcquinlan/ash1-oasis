@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { track } from '../analytics'
+import { track } from '../../scripts/analytics'
 import styles from './BlogPostPage.module.css'
 
 interface BlogPost {

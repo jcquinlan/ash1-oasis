@@ -1,0 +1,73 @@
+---
+// Mailing list signup. The form posts to the API, which holds the Buttondown key.
+import styles from '../styles/HomePage.module.css'
+---
+<form id="signup" class={styles.signup}>
+  <label for="signup-email" class={styles.signupLabel}>
+    New posts and launches, by email. Rarely.
+  </label>
+  <input
+    id="signup-email"
+    class={styles.signupInput}
+    type="email"
+    name="email"
+    placeholder="you@example.com"
+    required
+  />
+  <!-- Honeypot: hidden from people, so only bots fill it in. The API drops those. -->
+  <input
+    class={styles.honeypot}
+    type="text"
+    name="website"
+    tabindex="-1"
+    autocomplete="off"
+    aria-hidden="true"
+  />
+  <button class={styles.signupButton} type="submit">Join the list</button>
+  <p id="signup-error" class={styles.signupError} role="alert" hidden></p>
+</form>
+<p id="signup-done" class={styles.signupDone} role="status" hidden>
+  Almost there. Check your inbox to confirm your email.
+</p>
+
+<script>
+  import { track } from '../scripts/analytics'
+
+  const form = document.querySelector<HTMLFormElement>('#signup')!
+  const button = form.querySelector('button')!
+  const error = document.querySelector<HTMLElement>('#signup-error')!
+  const done = document.querySelector<HTMLElement>('#signup-done')!
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault()
+    const { email, website } = Object.fromEntries(new FormData(form))
+    button.disabled = true
+    button.textContent = 'Joining…'
+    error.hidden = true
+    // Analytics events never include the email address.
+    track('signup_submitted')
+    // HTTP status of a rejected signup, or 'network' if the request itself failed.
+    let failure: number | 'network' = 'network'
+    try {
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, website }),
+      })
+      if (!res.ok) {
+        failure = res.status
+        const body = await res.json().catch(() => null)
+        throw new Error(body?.error || 'Something went wrong. Please try again.')
+      }
+      form.hidden = true
+      done.hidden = false
+      track('signup_succeeded')
+    } catch (err) {
+      error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
+      error.hidden = false
+      button.disabled = false
+      button.textContent = 'Join the list'
+      track('signup_failed', { status: failure })
+    }
+  })
+</script>

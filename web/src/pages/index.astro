@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro'
+import SignupForm from '../components/SignupForm.astro'
+import { SITE, PERSON } from '../lib/site'
+import styles from '../styles/HomePage.module.css'
+
+// Built once, at build time. This page must not read from the API.
+export const prerender = true
+
+const jsonLd = [
+  { '@context': 'https://schema.org', ...PERSON },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url },
+]
+---
+<BaseLayout path="/" jsonLd={jsonLd}>
+  <div class={styles.page}>
+    <header class={styles.intro}>
+      <h1 class={styles.name}>{SITE.name}</h1>
+      <p class={styles.tagline}>{SITE.tagline}</p>
+      <nav class={styles.nav}>
+        <a href="/blog">Blog</a>
+        {SITE.links.map(link => <a href={link.href}>{link.label} ↗</a>)}
+      </nav>
+    </header>
+
+    <!-- Placeholder: swap this div for the real art piece. -->
+    <div class={styles.art}>Art piece placeholder</div>
+
+    <SignupForm />
+
+    <footer class={styles.footer}>
+      © jamescq.com · <a href="/login">Sign in</a>
+    </footer>
+  </div>
+</BaseLayout>

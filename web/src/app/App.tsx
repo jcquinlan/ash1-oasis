@@ -1,8 +1,6 @@
-import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './Layout'
 import RequireAuth from './components/RequireAuth'
-import HomePage from './pages/HomePage'
 import BlogFeedPage from './pages/BlogFeedPage'
 import BlogPostPage from './pages/BlogPostPage'
 import DashboardPage from './pages/DashboardPage'
@@ -13,17 +11,13 @@ import ProjectEditPage from './pages/ProjectEditPage'
 import JournalPage from './pages/JournalPage'
 import JournalEditPage from './pages/JournalEditPage'
 import LoginPage from './pages/LoginPage'
-import { trackOutboundLinks } from './analytics'
 
 // The React single-page app. Astro mounts it in the browser only
 // (client:only in AppShell.astro), so it is never rendered on the server.
 export default function App() {
-  useEffect(() => trackOutboundLinks(), [])
-
   return (
     <BrowserRouter>
       <Routes>
-        <Route index element={<HomePage />} />
         <Route element={<Layout />}>
           <Route path="blog" element={<BlogFeedPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
