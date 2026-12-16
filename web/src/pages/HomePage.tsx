@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { track } from '../analytics'
 import { useSession } from '../lib/auth-client'
 import styles from './HomePage.module.css'
 
@@ -26,6 +27,10 @@ export default function HomePage() {
     e.preventDefault()
     setStatus('sending')
     setError('')
+    // Analytics events never include the email address.
+    track('signup_submitted')
+    // HTTP status of a rejected signup, or 'network' if the request itself failed.
+    let failure: number | 'network' = 'network'
     try {
       const res = await fetch('/api/subscribe', {
         method: 'POST',
@@ -33,13 +38,16 @@ export default function HomePage() {
         body: JSON.stringify({ email, website }),
       })
       if (!res.ok) {
+        failure = res.status
         const body = await res.json().catch(() => null)
         throw new Error(body?.error || 'Something went wrong. Please try again.')
       }
       setStatus('done')
+      track('signup_succeeded')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
       setStatus('idle')
+      track('signup_failed', { status: failure })
     }
   }
 
