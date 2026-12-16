@@ -5,8 +5,8 @@ import { CreateJournalSchema, UpdateJournalSchema } from './schemas'
 import { stripMarkdown, generateExcerpt, calculateReadingTime } from './blog-helpers'
 
 const root = resolve(__dirname, '../..')
-const webRoot = resolve(root, 'oasis-web/src')
-const apiRoot = resolve(root, 'oasis-api/src')
+const webRoot = resolve(root, 'web/src')
+const apiRoot = resolve(root, 'api/src')
 
 describe('migration completeness', () => {
   test('07-blog.sql exists', () => {

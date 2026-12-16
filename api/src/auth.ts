@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth'
 import { PostgresJSDialect } from 'kysely-postgres-js'
 import postgres from 'postgres'
 
-const connectionString = process.env.DATABASE_URL || 'postgres://postgres:postgres@oasis:5432/postgres'
+const connectionString = process.env.DATABASE_URL || 'postgres://postgres:postgres@db:5432/postgres'
 
 // Separate connection for auth with search_path set to the auth schema
 const authSql = postgres(connectionString, {

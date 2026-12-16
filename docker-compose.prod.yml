@@ -12,14 +12,17 @@
 #   IMAGE_TAG=abc1234 docker compose -f docker-compose.prod.yml up -d
 # =============================================================================
 
+# Fixed project name, so the checkout directory's name doesn't matter.
+name: jamescq
+
 services:
   # ---------------------------------------------------------------------------
   # Database
   # ---------------------------------------------------------------------------
   # PostgreSQL stays as-is - we don't build custom images for the database.
   # Using the official postgres:16 image directly.
-  oasis:
-    container_name: oasis-db
+  db:
+    container_name: jamescq-db
     image: postgres:16
     restart: always
     env_file:
@@ -38,22 +41,22 @@ services:
   # ---------------------------------------------------------------------------
   # Runs all SQL files in scripts/db/init on every deploy.
   # Uses IF NOT EXISTS patterns so it's safe to run repeatedly.
-  oasis-migrations:
-    container_name: oasis-migrations
+  migrations:
+    container_name: jamescq-migrations
     image: postgres:16
     volumes:
       - ./scripts/db/init:/migrations:ro
     env_file:
       - .env
     depends_on:
-      oasis:
+      db:
         condition: service_healthy
     entrypoint: >
       sh -c '
         export PGPASSWORD=$$POSTGRES_PASSWORD
         for f in /migrations/*.sql; do
           echo "Running migration: $$f"
-          psql -h oasis -U $$POSTGRES_USER -d $$POSTGRES_DB -f "$$f"
+          psql -h db -U $$POSTGRES_USER -d $$POSTGRES_DB -f "$$f"
         done
         echo "Migrations complete!"
       '
@@ -62,18 +65,18 @@ services:
   # ---------------------------------------------------------------------------
   # Web Frontend
   # ---------------------------------------------------------------------------
-  # Pulls from ghcr.io/jcquinlan/oasis-web
+  # Pulls from ghcr.io/jcquinlan/jamescq-web
   # IMAGE_TAG defaults to 'latest' but can be overridden for rollbacks
-  oasis-web:
-    container_name: oasis-web
-    image: ghcr.io/jcquinlan/oasis-web:${IMAGE_TAG:-latest}
+  web:
+    container_name: jamescq-web
+    image: ghcr.io/jcquinlan/jamescq-web:${IMAGE_TAG:-latest}
     ports:
       - "127.0.0.1:8081:3000"
     restart: always
     environment:
       - NODE_ENV=production
     depends_on:
-      - oasis-api
+      - api
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000"]
       interval: 30s
@@ -84,11 +87,11 @@ services:
   # ---------------------------------------------------------------------------
   # API Server
   # ---------------------------------------------------------------------------
-  # Pulls from ghcr.io/jcquinlan/oasis-api
+  # Pulls from ghcr.io/jcquinlan/jamescq-api
   # Mounts docker socket and /proc for system monitoring capabilities
-  oasis-api:
-    container_name: oasis-api
-    image: ghcr.io/jcquinlan/oasis-api:${IMAGE_TAG:-latest}
+  api:
+    container_name: jamescq-api
+    image: ghcr.io/jcquinlan/jamescq-api:${IMAGE_TAG:-latest}
     ports:
       - "127.0.0.1:8082:3001"
     restart: always
@@ -106,9 +109,9 @@ services:
       - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
     depends_on:
-      oasis:
+      db:
         condition: service_healthy
-      oasis-migrations:
+      migrations:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://localhost:3001/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
@@ -121,10 +124,10 @@ services:
   # MCP Server
   # ---------------------------------------------------------------------------
   # Exposes homelab data to Claude Desktop / Claude Code via MCP tools.
-  # Calls oasis-api internally — no direct DB or Docker socket access.
-  oasis-mcp:
-    container_name: oasis-mcp
-    image: ghcr.io/jcquinlan/oasis-mcp:${IMAGE_TAG:-latest}
+  # Calls api internally — no direct DB or Docker socket access.
+  mcp:
+    container_name: jamescq-mcp
+    image: ghcr.io/jcquinlan/jamescq-mcp:${IMAGE_TAG:-latest}
     ports:
       - "127.0.0.1:8083:3002"
     restart: always
@@ -133,9 +136,9 @@ services:
       - MCP_PORT=3002
       - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
-      - OASIS_API_URL=http://oasis-api:3001
+      - API_URL=http://api:3001
     depends_on:
-      - oasis-api
+      - api
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://localhost:3002/health').then(r => process.exit(r.ok ? 0 : 1))"]
       interval: 30s
@@ -150,10 +153,10 @@ services:
   # This is a long-running scheduler — starts with `up -d` alongside other services.
   #
   # For one-shot pre-deploy backups, use `docker compose exec` on the database
-  # directly — do NOT `docker compose run oasis-backup` (the scheduler loop
+  # directly — do NOT `docker compose run backup` (the scheduler loop
   # never exits and will hang your deploy).
-  oasis-backup:
-    container_name: oasis-backup
+  backup:
+    container_name: jamescq-backup
     image: postgres:16
     volumes:
       - oasis-backups:/backups
@@ -161,7 +164,7 @@ services:
     env_file:
       - .env
     depends_on:
-      oasis:
+      db:
         condition: service_healthy
     entrypoint: >
       sh -c '
@@ -182,16 +185,15 @@ services:
 # =============================================================================
 # Named Volumes
 # =============================================================================
-# Named volumes are managed by Docker and are NOT removed by:
-#   docker compose down        (safe)
-#   docker compose down -v     (DESTROYS volumes — never use in production)
-#   rm -rf ./data              (no effect — data is in Docker's volume store)
+# These hold the production database and its backups. They keep their original
+# "oasis-" names on purpose: renaming a Docker volume means copying the data,
+# and the name is only ever seen here.
 #
-# To inspect: docker volume inspect ash1-oasis_oasis-pgdata
-# To list:    docker volume ls | grep oasis
+# `external: true` means compose never creates or deletes them, so
+# `docker compose down -v` cannot destroy the database. On a brand new host,
+# create them once:  docker volume create oasis-pgdata oasis-backups
 volumes:
   oasis-pgdata:
-    name: oasis-pgdata
+    external: true
   oasis-backups:
-    name: oasis-backups
-
+    external: true

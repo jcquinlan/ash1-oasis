@@ -2,7 +2,7 @@
  * Seed an admin user via Better Auth's server-side API.
  *
  * Usage:
- *   DATABASE_URL="postgresql://oasis:changeme@localhost:5432/oasis" \
+ *   DATABASE_URL="postgresql://jamescq:changeme@localhost:5432/jamescq" \
  *   BETTER_AUTH_SECRET="your-secret-here" \
  *   bun run scripts/seed-admin.ts
  *
@@ -10,7 +10,7 @@
  * Or set ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD env vars to skip prompts.
  */
 
-import { auth } from '../oasis-api/src/auth'
+import { auth } from '../api/src/auth'
 
 const name = process.env.ADMIN_NAME || (await prompt('Admin name: '))
 const email = process.env.ADMIN_EMAIL || (await prompt('Admin email: '))

@@ -1,13 +1,13 @@
-# ash1-oasis
+# jamescq.com
 
-A homelab DevOps monorepo featuring a monitoring dashboard, journal, and project planner with AI-powered step generation.
+My personal website: blog, journal, project planner, and a small server dashboard.
 
 ## Project Structure
 
 ```
-ash1-oasis/
-├── oasis-web/              # React frontend
-├── oasis-api/              # Hono API server
+jamescq.com/
+├── web/              # React frontend
+├── api/              # Hono API server
 ├── scripts/db/init/        # Idempotent PostgreSQL migrations (01-06)
 ├── .github/workflows/      # CI/CD pipeline
 ├── docker-compose.yml      # Development compose (HMR)
@@ -18,11 +18,11 @@ ash1-oasis/
 
 | Service | Description | Dev Port | Prod Port |
 |---------|-------------|----------|-----------|
-| `oasis` | PostgreSQL 16 database | 5432 | internal |
-| `oasis-web` | React + Vite frontend | 3000 | 8081 |
-| `oasis-api` | Hono API server | 3001 | 8082 |
-| `oasis-migrations` | Runs SQL migrations on startup | — | — |
-| `oasis-backup` | Daily pg_dump scheduler (prod) | — | — |
+| `db` | PostgreSQL 16 database | 5432 | internal |
+| `web` | React + Vite frontend | 3000 | 8081 |
+| `api` | Hono API server | 3001 | 8082 |
+| `migrations` | Runs SQL migrations on startup | — | — |
+| `backup` | Daily pg_dump scheduler (prod) | — | — |
 
 ## Tech Stack
 
@@ -49,7 +49,7 @@ ash1-oasis/
 1. Clone the repository:
    ```bash
    git clone <repo-url>
-   cd ash1-oasis
+   cd jamescq.com
    ```
 
 2. Create environment file:
@@ -71,25 +71,25 @@ ash1-oasis/
 
 ### Hot Module Reloading
 
-- **Frontend**: Edit files in `oasis-web/src/` — changes reflect immediately
-- **API**: Edit files in `oasis-api/src/` — server reloads automatically
+- **Frontend**: Edit files in `web/src/` — changes reflect immediately
+- **API**: Edit files in `api/src/` — server reloads automatically
 
 ### Running Tests
 
 ```bash
-cd oasis-api && bun test
+cd api && bun test
 ```
 
 ### Local Development Commands
 
-#### Frontend (oasis-web/)
+#### Frontend (web/)
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development server
 bun run build    # Build for production
 ```
 
-#### API (oasis-api/)
+#### API (api/)
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development with hot reload

@@ -21,9 +21,9 @@ permissions:
 # a unique tag for each commit - crucial for rollbacks and traceability.
 env:
   REGISTRY: ghcr.io
-  WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/oasis-web
-  API_IMAGE: ghcr.io/${{ github.repository_owner }}/oasis-api
-  MCP_IMAGE: ghcr.io/${{ github.repository_owner }}/oasis-mcp
+  WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/jamescq-web
+  API_IMAGE: ghcr.io/${{ github.repository_owner }}/jamescq-api
+  MCP_IMAGE: ghcr.io/${{ github.repository_owner }}/jamescq-mcp
 
 jobs:
   # ===========================================================================
@@ -36,12 +36,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - context: ./oasis-web
-            image: oasis-web
-          - context: ./oasis-api
-            image: oasis-api
-          - context: ./oasis-mcp
-            image: oasis-mcp
+          - context: ./web
+            image: jamescq-web
+          - context: ./api
+            image: jamescq-api
+          - context: ./mcp
+            image: jamescq-mcp
 
     steps:
       # -----------------------------------------------------------------------
@@ -122,7 +122,7 @@ jobs:
       # This is the "push to server" pattern. We SSH in and run commands.
       #
       # REQUIRED SECRETS (you'll set these in GitHub repo settings):
-      #   - DEPLOY_HOST: IP or hostname of ash1 (e.g., 192.168.1.50)
+      #   - DEPLOY_HOST: IP or hostname of the server (e.g., 192.168.1.50)
       #   - DEPLOY_USER: SSH username (e.g., james)
       #   - DEPLOY_KEY: Private SSH key (the actual key content, not a path)
       #
@@ -139,7 +139,7 @@ jobs:
           key: ${{ secrets.DEPLOY_KEY }}
           command_timeout: 5m
           script: |
-            cd ~/ash1-oasis
+            cd ~/jamescq.com
 
             # Pull latest compose file, migration SQL, and other config
             git pull origin master
@@ -149,16 +149,16 @@ jobs:
             docker compose -f docker-compose.prod.yml pull
 
             # Ensure the database is running before we do anything
-            docker compose -f docker-compose.prod.yml up -d oasis
+            docker compose -f docker-compose.prod.yml up -d db
 
             # Pre-migration backup: one-shot pg_dump via exec (exits when done).
-            # Do NOT use `docker compose run oasis-backup` — that starts the
+            # Do NOT use `docker compose run backup` — that starts the
             # scheduler loop which never exits and will hang the deploy.
             # IMPORTANT: A failed backup MUST block the deploy — never deploy
             # without a known-good backup to roll back to.
             echo "Creating pre-migration backup..."
-            BACKUP_FILE=~/ash1-oasis/backup-pre-deploy-$(date +%Y%m%d_%H%M%S).sql.gz
-            docker compose -f docker-compose.prod.yml exec -T oasis \
+            BACKUP_FILE=~/jamescq.com/backup-pre-deploy-$(date +%Y%m%d_%H%M%S).sql.gz
+            docker compose -f docker-compose.prod.yml exec -T db \
               sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip' \
               > "$BACKUP_FILE"
 
@@ -181,15 +181,15 @@ jobs:
             echo "Pre-migration backup verified: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 
             # Stop the API so it's not running while migrations execute
-            docker compose -f docker-compose.prod.yml stop oasis-api
+            docker compose -f docker-compose.prod.yml stop api
 
             # Remove the migrations container so it re-runs on every deploy.
             # Its image (postgres:16) doesn't change, so compose would
             # otherwise see it as "already completed" and skip it.
-            docker compose -f docker-compose.prod.yml rm -f oasis-migrations
+            docker compose -f docker-compose.prod.yml rm -f migrations
 
             # Run migrations and wait for them to complete before continuing
-            docker compose -f docker-compose.prod.yml up oasis-migrations
+            docker compose -f docker-compose.prod.yml up migrations
 
             # Now bring up all services with new images
             docker compose -f docker-compose.prod.yml up -d

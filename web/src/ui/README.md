@@ -1,4 +1,4 @@
-# @oasis/ui
+# @jamescq/ui
 
 Isolated UI component library built with Radix UI primitives and CSS Modules.
 
@@ -15,7 +15,7 @@ Isolated UI component library built with Radix UI primitives and CSS Modules.
 A simple card container with border and shadow.
 
 ```tsx
-import { Card } from '@oasis/ui'
+import { Card } from '@jamescq/ui'
 
 <Card>
   <p>Card content</p>
@@ -26,7 +26,7 @@ import { Card } from '@oasis/ui'
 Status badge with variants for different states.
 
 ```tsx
-import { Badge } from '@oasis/ui'
+import { Badge } from '@jamescq/ui'
 
 <Badge variant="success">Running</Badge>
 <Badge variant="error">Stopped</Badge>
@@ -38,7 +38,7 @@ import { Badge } from '@oasis/ui'
 A list item for displaying containers or similar data.
 
 ```tsx
-import { ContainerItem } from '@oasis/ui'
+import { ContainerItem } from '@jamescq/ui'
 
 <ContainerItem>
   <span>Container Name</span>
@@ -50,7 +50,7 @@ import { ContainerItem } from '@oasis/ui'
 Display a labeled statistic.
 
 ```tsx
-import { Stat } from '@oasis/ui'
+import { Stat } from '@jamescq/ui'
 
 <Stat label="Uptime" value="3 days" />
 <Stat label="Memory" value="42%" />

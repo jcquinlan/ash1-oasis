@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 
 type Theme = 'light' | 'dark'
 
-const STORAGE_KEY = 'ash1-theme'
+const STORAGE_KEY = 'jamescq-theme'
 
 function getInitialTheme(): Theme {
   // Check localStorage first

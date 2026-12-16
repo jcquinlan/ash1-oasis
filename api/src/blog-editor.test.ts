@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
-const webRoot = resolve(__dirname, '../../oasis-web/src')
+const webRoot = resolve(__dirname, '../../web/src')
 
 describe('JournalEditor blog fields', () => {
   const editorSource = readFileSync(resolve(webRoot, 'ui/components/JournalEditor/JournalEditor.tsx'), 'utf-8')

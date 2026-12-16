@@ -29,7 +29,7 @@ const app = new Hono<{
   }
 }>()
 
-const sql = postgres(process.env.DATABASE_URL || 'postgres://postgres:postgres@oasis:5432/postgres')
+const sql = postgres(process.env.DATABASE_URL || 'postgres://postgres:postgres@db:5432/postgres')
 
 // Anthropic client — lazy init so the app still works without a key
 let anthropic: Anthropic | null = null
@@ -68,7 +68,7 @@ app.on(['POST', 'GET'], '/api/auth/*', (c) => {
 
 // ─── Session middleware — populates user/session on every request ────────────
 app.use('*', async (c, next) => {
-  // Internal service auth: oasis-mcp authenticates with X-Internal-Key
+  // Internal service auth: mcp authenticates with X-Internal-Key
   const internalKey = c.req.header('X-Internal-Key')
   if (internalKey && process.env.INTERNAL_API_KEY) {
     if (internalKey === process.env.INTERNAL_API_KEY) {

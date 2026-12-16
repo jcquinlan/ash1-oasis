@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This repository serves as a **homelab DevOps monorepo** - a learning journey to develop infrastructure and DevOps skills. The current "ash1 oasis" monitoring dashboard is the foundation, but this repo is designed to grow into a comprehensive collection of self-hosted services.
+This repository is the source for **jamescq.com**, James's personal website, self-hosted on a single server. It doubles as a learning journey to develop infrastructure and DevOps skills.
 
 **Mentoring Approach**: When working together, provide guidance as an experienced DevOps professional. Focus on:
 - Infrastructure as Code best practices
@@ -18,18 +18,18 @@ This repository serves as a **homelab DevOps monorepo** - a learning journey to 
 ## Project Structure
 
 ```
-ash1-oasis/
-├── oasis-web/           # React frontend
-├── oasis-api/           # Hono API server
+jamescq.com/
+├── web/           # React frontend
+├── api/           # Hono API server
 ├── scripts/db/init/     # PostgreSQL initialization scripts
 ├── docker-compose.yml   # Development compose (with HMR)
 └── docker-compose.prod.yml  # Production compose
 ```
 
 Services:
-- `oasis` - PostgreSQL 16 database container
-- `oasis-web` - React frontend (dev: 3000, prod: 8081)
-- `oasis-api` - Hono API server (dev: 3001, prod: 8082)
+- `db` - PostgreSQL 16 database container
+- `web` - React frontend (dev: 3000, prod: 8081)
+- `api` - Hono API server (dev: 3001, prod: 8082)
 
 ## Development Commands
 
@@ -42,7 +42,7 @@ docker compose up
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-### Frontend (oasis-web/)
+### Frontend (web/)
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development server
@@ -50,7 +50,7 @@ bun run build    # Build for production
 bun run preview  # Preview production build
 ```
 
-### API (oasis-api/)
+### API (api/)
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development with hot reload
@@ -79,7 +79,7 @@ Vite configuration restricts preview server to allow only `jamescq.com` as allow
 
 ## Database Migrations
 
-Migration files live in `scripts/db/init/` and are run by the `oasis-migrations` container on every `docker compose up`. All SQL in migration files **must be idempotent** so they can safely re-run against an existing database. Use patterns like:
+Migration files live in `scripts/db/init/` and are run by the `migrations` container on every `docker compose up`. All SQL in migration files **must be idempotent** so they can safely re-run against an existing database. Use patterns like:
 - `CREATE SCHEMA IF NOT EXISTS`
 - `CREATE TABLE IF NOT EXISTS`
 - `CREATE INDEX IF NOT EXISTS`
