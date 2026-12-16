@@ -1,8 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import posthog from 'posthog-js'
 import styles from './BlogPostPage.module.css'
 
 interface BlogPost {
@@ -40,27 +39,6 @@ export default function BlogPostPage() {
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false))
   }, [slug])
-
-  // Analytics: send `blog_post_read` once, when the end of the post scrolls
-  // into view. A post that fits on one screen sends it straight away;
-  // `seconds_on_page` tells those apart.
-  const endRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const end = endRef.current
-    if (!post || !end) return
-
-    const shownAt = Date.now()
-    const observer = new IntersectionObserver(entries => {
-      if (!entries[0].isIntersecting) return
-      posthog.capture('blog_post_read', {
-        slug: post.slug,
-        seconds_on_page: Math.round((Date.now() - shownAt) / 1000),
-      })
-      observer.disconnect()
-    })
-    observer.observe(end)
-    return () => observer.disconnect()
-  }, [post])
 
   if (loading) {
     return (
@@ -103,7 +81,6 @@ export default function BlogPostPage() {
           {post.content}
         </ReactMarkdown>
       </div>
-      <div ref={endRef} />
     </article>
   )
 }
