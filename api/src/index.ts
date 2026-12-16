@@ -17,6 +17,7 @@ import {
   slugify,
 } from './schemas'
 import { generateExcerpt, calculateReadingTime } from './blog-helpers'
+import { subscribeRoute } from './subscribe'
 
 // ─── Typed Hono app with session variables ─────────────────────────────────
 type SessionUser = typeof auth.$Infer.Session.user
@@ -182,6 +183,9 @@ app.get('/api/system', requireAuth, async (c) => {
 })
 
 app.get('/api/health', (c) => c.json({ status: 'ok' }))
+
+// ─── Public: mailing list signup ────────────────────────────────────────────
+app.route('/api/subscribe', subscribeRoute)
 
 // ─── Journal CRUD — reads are visibility-aware, writes require auth ─────────
 
