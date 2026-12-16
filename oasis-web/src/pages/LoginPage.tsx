@@ -28,7 +28,7 @@ export default function LoginPage() {
       return
     }
 
-    navigate('/')
+    navigate('/dashboard')
   }
 
   return (

@@ -52,7 +52,7 @@ export default function BlogPostPage() {
     return (
       <div className={styles.page}>
         <p className={styles.notFound}>Post not found.</p>
-        <Link to="/" className={styles.backLink}>&larr; Back to blog</Link>
+        <Link to="/blog" className={styles.backLink}>&larr; Back to blog</Link>
       </div>
     )
   }
@@ -65,7 +65,7 @@ export default function BlogPostPage() {
 
   return (
     <article className={styles.page}>
-      <Link to="/" className={styles.backLink}>&larr; Back to blog</Link>
+      <Link to="/blog" className={styles.backLink}>&larr; Back to blog</Link>
 
       <header className={styles.header}>
         <h1 className={styles.title}>{post.title}</h1>

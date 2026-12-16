@@ -40,6 +40,7 @@
   font-weight: 600;
   color: var(--fg-base);
   letter-spacing: var(--tracking-tight);
+  text-decoration: none;
 }
 
 .headerActions {

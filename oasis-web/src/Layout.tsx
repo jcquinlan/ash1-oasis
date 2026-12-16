@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { ThemeToggle } from './ui'
 import { useTheme } from './hooks/useTheme'
 import { useSession, authClient } from './lib/auth-client'
@@ -19,12 +19,11 @@ export default function Layout() {
     <div className={styles.app}>
       <main className={styles.main}>
         <header className={styles.header}>
-          <h1 className={styles.title}>ash1 oasis</h1>
+          <Link to="/" className={styles.title}>jamescq</Link>
           <nav className={styles.nav}>
             <NavLink
-              to="/"
+              to="/blog"
               className={({ isActive }) => `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`}
-              end
             >
               Blog
             </NavLink>

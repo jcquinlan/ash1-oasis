@@ -1,0 +1,126 @@
+/* Home: name, links, art piece, then the mailing list signup. */
+
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-7);
+  padding: var(--space-9) var(--space-5) var(--space-8);
+}
+
+.page a {
+  color: var(--fg-base);
+}
+
+.page a:hover {
+  color: var(--accent-blue);
+}
+
+/* ─── Name and links ────────────────────────────────────────────────────────── */
+.intro {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.name {
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tight);
+}
+
+.tagline {
+  font-size: 1.0625rem;
+  color: var(--fg-muted);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-6);
+  padding-top: var(--space-2);
+  font-size: var(--text-lg);
+}
+
+/* ─── Art piece (placeholder) ───────────────────────────────────────────────── */
+.art {
+  width: 100%;
+  max-width: 960px;
+  height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  background: var(--bg-surface);
+  border: 2px dashed var(--border-accent);
+}
+
+/* ─── Mailing list signup ───────────────────────────────────────────────────── */
+.signup {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.signupLabel {
+  width: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--fg-muted);
+}
+
+.signupInput {
+  flex: 1 1 240px;
+  height: 48px;
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: 1rem;
+  color: var(--fg-base);
+  background: var(--bg-elevated);
+  border: 2px solid var(--border-accent);
+  border-radius: var(--radius-base);
+}
+
+.signupButton {
+  height: 48px;
+  padding: 0 var(--space-5);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--bg-base);
+  background: var(--fg-base);
+  border: 0;
+  border-radius: var(--radius-base);
+  cursor: pointer;
+}
+
+.signupButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.footer {
+  margin-top: auto;
+  font-size: var(--text-base);
+  color: var(--fg-muted);
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding-top: var(--space-8);
+  }
+
+  .art {
+    height: 300px;
+  }
+}
