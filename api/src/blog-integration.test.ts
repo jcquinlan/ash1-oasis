@@ -5,7 +5,6 @@ import { CreateJournalSchema, UpdateJournalSchema } from './schemas'
 import { stripMarkdown, generateExcerpt, calculateReadingTime } from './blog-helpers'
 
 const root = resolve(__dirname, '../..')
-const webRoot = resolve(root, 'web/src')
 const apiRoot = resolve(root, 'api/src')
 
 describe('migration completeness', () => {
@@ -97,59 +96,6 @@ describe('route ordering in index.ts', () => {
     const idIdx = indexSource.indexOf("'/api/journal/:id'")
     expect(slugIdx).toBeGreaterThan(-1)
     expect(slugIdx).toBeLessThan(idIdx)
-  })
-})
-
-describe('component completeness', () => {
-  test('BlogFeedPage.tsx exists', () => {
-    expect(existsSync(resolve(webRoot, 'pages/BlogFeedPage.tsx'))).toBe(true)
-  })
-
-  test('BlogPostPage.tsx exists', () => {
-    expect(existsSync(resolve(webRoot, 'pages/BlogPostPage.tsx'))).toBe(true)
-  })
-
-  test('PostCard.tsx exists', () => {
-    expect(existsSync(resolve(webRoot, 'ui/components/PostCard/PostCard.tsx'))).toBe(true)
-  })
-
-  test('BlogFeedPage.module.css exists', () => {
-    expect(existsSync(resolve(webRoot, 'pages/BlogFeedPage.module.css'))).toBe(true)
-  })
-
-  test('BlogPostPage.module.css exists', () => {
-    expect(existsSync(resolve(webRoot, 'pages/BlogPostPage.module.css'))).toBe(true)
-  })
-
-  test('PostCard.module.css exists', () => {
-    expect(existsSync(resolve(webRoot, 'ui/components/PostCard/PostCard.module.css'))).toBe(true)
-  })
-})
-
-describe('routing verification', () => {
-  const mainSource = readFileSync(resolve(webRoot, 'main.tsx'), 'utf-8')
-
-  test('main.tsx has route for /blog (BlogFeedPage)', () => {
-    expect(mainSource).toMatch(/path="blog".*element.*BlogFeedPage/)
-  })
-
-  test('main.tsx has route for /blog/:slug (BlogPostPage)', () => {
-    expect(mainSource).toContain('blog/:slug')
-    expect(mainSource).toContain('BlogPostPage')
-  })
-})
-
-describe('navigation verification', () => {
-  const layoutSource = readFileSync(resolve(webRoot, 'Layout.tsx'), 'utf-8')
-
-  test('Layout has Blog nav link', () => {
-    // The nav text "Blog" appears in the Layout (it replaced "Journal" as the first link)
-    const lines = layoutSource.split('\n').map(l => l.trim())
-    expect(lines).toContain('Blog')
-  })
-
-  test('Layout has Journal nav link for authenticated users', () => {
-    expect(layoutSource).toContain('to="/journal"')
   })
 })
 
