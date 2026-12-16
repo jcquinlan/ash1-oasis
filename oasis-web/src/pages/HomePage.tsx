@@ -1,23 +1,47 @@
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../lib/auth-client'
 import styles from './HomePage.module.css'
 
 // ─── Site config: edit these ────────────────────────────────────────────────
-// Your Buttondown username (the part after buttondown.com/ in your newsletter
-// URL). While this is empty the signup form is disabled.
-const BUTTONDOWN_USERNAME = ''
-
 const TAGLINE = 'One line about who I am and what I make.'
 
-// Apps and other sites. Each one lives outside this app, so they are plain links.
+// Apps and other sites. Each one is served outside this React app, so they are
+// plain links (a full page load), not router links.
 const EXTERNAL_LINKS = [
-  { label: 'Meridian', href: 'https://meridian.jamescq.com' },
+  { label: 'Meridian', href: '/meridian/' },
   { label: 'hungerquests.com', href: 'https://hungerquests.com' },
 ]
 // ────────────────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
   const { data: session } = useSession()
+  const [email, setEmail] = useState('')
+  // Honeypot: hidden from people, so only bots fill it in. The API drops those.
+  const [website, setWebsite] = useState('')
+  const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
+  const [error, setError] = useState('')
+
+  const handleSubscribe = async (e: FormEvent) => {
+    e.preventDefault()
+    setStatus('sending')
+    setError('')
+    try {
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, website }),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw new Error(body?.error || 'Something went wrong. Please try again.')
+      }
+      setStatus('done')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+      setStatus('idle')
+    }
+  }
 
   return (
     <div className={styles.page}>
@@ -35,29 +59,40 @@ export default function HomePage() {
       {/* Placeholder: swap this div for the real art piece. */}
       <div className={styles.art}>Art piece placeholder</div>
 
-      {/* Plain form POST, as Buttondown requires: its response page handles
-          CAPTCHA and validation, so this must not become a fetch() call. */}
-      <form
-        className={styles.signup}
-        action={`https://buttondown.com/api/emails/embed-subscribe/${BUTTONDOWN_USERNAME}`}
-        method="post"
-      >
-        <label htmlFor="signup-email" className={styles.signupLabel}>
-          New posts and launches, by email. Rarely.
-        </label>
-        <input
-          id="signup-email"
-          className={styles.signupInput}
-          type="email"
-          name="email"
-          placeholder="you@example.com"
-          required
-        />
-        <input type="hidden" name="embed" value="1" />
-        <button className={styles.signupButton} type="submit" disabled={!BUTTONDOWN_USERNAME}>
-          Join the list
-        </button>
-      </form>
+      {status === 'done' ? (
+        <p className={styles.signupDone} role="status">
+          Almost there. Check your inbox to confirm your email.
+        </p>
+      ) : (
+        <form className={styles.signup} onSubmit={handleSubscribe}>
+          <label htmlFor="signup-email" className={styles.signupLabel}>
+            New posts and launches, by email. Rarely.
+          </label>
+          <input
+            id="signup-email"
+            className={styles.signupInput}
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            required
+          />
+          <input
+            className={styles.honeypot}
+            type="text"
+            name="website"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            value={website}
+            onChange={e => setWebsite(e.target.value)}
+          />
+          <button className={styles.signupButton} type="submit" disabled={status === 'sending'}>
+            {status === 'sending' ? 'Joining…' : 'Join the list'}
+          </button>
+          {error && <p className={styles.signupError} role="alert">{error}</p>}
+        </form>
+      )}
 
       <footer className={styles.footer}>
         © jamescq.com ·{' '}
