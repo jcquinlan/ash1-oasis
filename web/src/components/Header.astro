@@ -1,16 +1,12 @@
 ---
-// Header of the public pages. The signed-in app has its own, in app/Layout.tsx,
-// and shares these styles.
+// Header of the public pages: site name and theme toggle. The signed-in app has
+// its own, in app/Layout.tsx, and shares these styles. Sign-in is not linked
+// from here on purpose; the page is at /login.
 import styles from '../app/Layout.module.css'
 import toggle from '../app/ui/components/ThemeToggle/ThemeToggle.module.css'
-
-const onBlog = Astro.url.pathname.startsWith('/blog')
 ---
 <header class={styles.header}>
   <a href="/" class={styles.title}>jamescq</a>
-  <nav class={styles.nav}>
-    <a href="/blog" class:list={[styles.navLink, onBlog && styles.navLinkActive]}>Blog</a>
-  </nav>
   <div class={styles.headerActions}>
     <button id="theme-toggle" type="button" class={toggle.toggle}>
       <svg data-icon="light" class={toggle.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,7 +24,6 @@ const onBlog = Astro.url.pathname.startsWith('/blog')
         <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
       </svg>
     </button>
-    <a href="/login" class={styles.authButton}>Sign in</a>
   </div>
 </header>
 

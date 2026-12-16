@@ -2,10 +2,9 @@
 export const SITE = {
   name: 'James Quinlan',
   url: 'https://jamescq.com',
-  // Shown under the name on the home page.
-  tagline: 'One line about who I am and what I make.',
   // Default meta description, shown in search results and link previews.
-  description: 'The personal site of James Quinlan: writing, projects and experiments.',
+  // The visible tagline, with its link, is in pages/index.astro.
+  description: 'Software and tinkering and art, by James Quinlan. Founding engineer at Trove.',
   // Apps and other sites, linked from the home page.
   links: [
     { label: 'Meridian', href: 'https://meridian.jamescq.com' },

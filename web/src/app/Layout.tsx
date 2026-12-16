@@ -21,8 +21,6 @@ export default function Layout() {
         <header className={styles.header}>
           <a href="/" className={styles.title}>jamescq</a>
           <nav className={styles.nav}>
-            {/* The blog is outside this React app, so this is a full page load. */}
-            <a href="/blog" className={styles.navLink}>Blog</a>
             {session && (
               <>
                 <NavLink
@@ -48,7 +46,7 @@ export default function Layout() {
           </nav>
           <div className={styles.headerActions}>
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            {session ? (
+            {session && (
               <button
                 type="button"
                 className={styles.authButton}
@@ -56,10 +54,6 @@ export default function Layout() {
               >
                 Sign out
               </button>
-            ) : (
-              <NavLink to="/login" className={styles.authButton}>
-                Sign in
-              </NavLink>
             )}
           </div>
         </header>
