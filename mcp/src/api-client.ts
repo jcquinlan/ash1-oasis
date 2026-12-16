@@ -1,4 +1,4 @@
-import { oasisApiUrl, internalApiKey } from './config'
+import { apiUrl, internalApiKey } from './config'
 
 class ApiClientError extends Error {
   constructor(public status: number, message: string) {
@@ -8,7 +8,7 @@ class ApiClientError extends Error {
 }
 
 async function request(method: string, path: string, body?: unknown): Promise<unknown> {
-  const url = `${oasisApiUrl}${path}`
+  const url = `${apiUrl}${path}`
   const headers: Record<string, string> = {
     'X-Internal-Key': internalApiKey,
     'Content-Type': 'application/json',
@@ -34,7 +34,7 @@ export const api = {
   put: (path: string, body: unknown) => request('PUT', path, body),
   delete: (path: string) => request('DELETE', path),
   healthCheck: async (): Promise<boolean> => {
-    const res = await fetch(`${oasisApiUrl}/api/health`, {
+    const res = await fetch(`${apiUrl}/api/health`, {
       headers: { 'X-Internal-Key': internalApiKey },
     })
     return res.ok

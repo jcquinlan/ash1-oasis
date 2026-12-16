@@ -1,5 +1,7 @@
+name: jamescq-dev
+
 services:
-  oasis:
+  db:
     image: postgres:16
     restart: unless-stopped
     env_file:
@@ -15,51 +17,51 @@ services:
       timeout: 3s
       retries: 20
 
-  oasis-migrations:
-    container_name: oasis-migrations
+  migrations:
+    container_name: jamescq-migrations
     image: postgres:16
     volumes:
       - ./scripts/db/init:/migrations:ro
     env_file:
       - .env
     depends_on:
-      oasis:
+      db:
         condition: service_healthy
     entrypoint: >
       sh -c '
         export PGPASSWORD=$$POSTGRES_PASSWORD
         for f in /migrations/*.sql; do
           echo "Running migration: $$f"
-          psql -h oasis -U $$POSTGRES_USER -d $$POSTGRES_DB -f "$$f"
+          psql -h db -U $$POSTGRES_USER -d $$POSTGRES_DB -f "$$f"
         done
         echo "Migrations complete!"
       '
     restart: "no"
 
-  oasis-web:
+  web:
     build:
-      context: ./oasis-web
+      context: ./web
       dockerfile: Dockerfile.dev
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - ./oasis-web/src:/app/src:ro
-      - ./oasis-web/public:/app/public:ro
-      - ./oasis-web/index.html:/app/index.html:ro
-      - ./oasis-web/vite.config.ts:/app/vite.config.ts:ro
+      - ./web/src:/app/src:ro
+      - ./web/public:/app/public:ro
+      - ./web/index.html:/app/index.html:ro
+      - ./web/vite.config.ts:/app/vite.config.ts:ro
     environment:
       - NODE_ENV=development
     depends_on:
-      - oasis-api
+      - api
 
-  oasis-api:
+  api:
     build:
-      context: ./oasis-api
+      context: ./api
       dockerfile: Dockerfile.dev
     ports:
       - "127.0.0.1:3001:3001"
     volumes:
-      - ./oasis-api/src:/app/src:ro
+      - ./api/src:/app/src:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /proc:/host/proc:ro
     environment:
@@ -74,9 +76,9 @@ services:
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
       - BUTTONDOWN_API_KEY=${BUTTONDOWN_API_KEY:-}
     depends_on:
-      oasis:
+      db:
         condition: service_healthy
-      oasis-migrations:
+      migrations:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://localhost:3001/api/health').then(r => process.exit(r.ok ? 0 : 1))"]
@@ -85,20 +87,20 @@ services:
       retries: 20
       start_period: 5s
 
-  oasis-mcp:
+  mcp:
     build:
-      context: ./oasis-mcp
+      context: ./mcp
       dockerfile: Dockerfile.dev
     ports:
       - "127.0.0.1:3002:3002"
     volumes:
-      - ./oasis-mcp/src:/app/src:ro
+      - ./mcp/src:/app/src:ro
     environment:
       - NODE_ENV=development
       - MCP_PORT=3002
       - MCP_AUTH_TOKEN=${MCP_AUTH_TOKEN}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
-      - OASIS_API_URL=http://oasis-api:3001
+      - API_URL=http://api:3001
     depends_on:
-      oasis-api:
+      api:
         condition: service_healthy

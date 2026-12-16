@@ -2,7 +2,7 @@
 
 ## Overview
 
-Add email/password authentication using [Better Auth](https://www.better-auth.com/) to the oasis homelab. The site stays browsable by anonymous visitors — they just can't access protected resources (dashboard, projects, journal editing). Journal entries get an `is_public` flag so you can publish blog-style posts that anyone can read.
+Add email/password authentication using [Better Auth](https://www.better-auth.com/) to the site. The site stays browsable by anonymous visitors — they just can't access protected resources (dashboard, projects, journal editing). Journal entries get an `is_public` flag so you can publish blog-style posts that anyone can read.
 
 No public registration. A seed script creates your admin account.
 
@@ -22,19 +22,19 @@ Also add `is_public BOOLEAN DEFAULT false` to `journal.entries` so existing entr
 
 ## Phase 2: API — Better Auth Server + Middleware
 
-### 2a. Install dependencies in `oasis-api/`
+### 2a. Install dependencies in `api/`
 
 - `better-auth`
 - `kysely` + `kysely-postgres-js` (bridge between Better Auth's Kysely internals and your existing `postgres` package)
 
-### 2b. New file: `oasis-api/src/auth.ts`
+### 2b. New file: `api/src/auth.ts`
 
 Configure Better Auth with:
 - `PostgresJSDialect` from `kysely-postgres-js`, pointing at the `auth` schema via `search_path`
 - `emailAndPassword: { enabled: true }`
 - `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` from env vars
 
-### 2c. Update `oasis-api/src/index.ts`
+### 2c. Update `api/src/index.ts`
 
 1. **Mount the Better Auth handler** on `GET|POST /api/auth/*` — this gives you signup, signin, signout, session endpoints for free.
 2. **Add session-populating middleware** that runs on every request. It calls `auth.api.getSession({ headers })` and stashes the result in Hono's typed context (`c.set("user", ...)`). If no valid session, `user` is `null` — the request still proceeds (browse-freely model).
@@ -56,11 +56,11 @@ Configure Better Auth with:
 
 ## Phase 3: Frontend — Auth Client + Login Page
 
-### 3a. Install dependency in `oasis-web/`
+### 3a. Install dependency in `web/`
 
 - `better-auth` (the React client lives at `better-auth/react`)
 
-### 3b. New file: `oasis-web/src/lib/auth-client.ts`
+### 3b. New file: `web/src/lib/auth-client.ts`
 
 ```ts
 import { createAuthClient } from "better-auth/react";
@@ -70,7 +70,7 @@ export const authClient = createAuthClient({
 export const { useSession } = authClient;
 ```
 
-### 3c. New page: `oasis-web/src/pages/LoginPage.tsx`
+### 3c. New page: `web/src/pages/LoginPage.tsx`
 
 Simple email + password form. On success, redirect to `/`. No registration form — admin is seeded.
 
@@ -124,7 +124,7 @@ Pass `is_public` in create/update payloads. Include it in the response type.
 A Bun script that calls Better Auth's server-side API to create the admin user:
 
 ```ts
-import { auth } from "../oasis-api/src/auth";
+import { auth } from "../api/src/auth";
 await auth.api.signUpEmail({
   body: { name: "Admin", email: "you@example.com", password: "..." },
 });
@@ -148,7 +148,7 @@ BETTER_AUTH_URL=http://localhost:3001
 
 ### 5b. `docker-compose.yml`
 
-Pass `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` to the `oasis-api` container environment.
+Pass `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` to the `api` container environment.
 
 ### 5c. Production `nginx.conf`
 
@@ -172,21 +172,21 @@ Add a `location /api/` block that proxies to the API server with `proxy_pass_hea
 | File | Action |
 |------|--------|
 | `scripts/db/init/05-auth.sql` | **Create** — auth schema + `is_public` column |
-| `oasis-api/package.json` | **Edit** — add `better-auth`, `kysely`, `kysely-postgres-js` |
-| `oasis-api/src/auth.ts` | **Create** — Better Auth server config |
-| `oasis-api/src/index.ts` | **Edit** — mount auth handler, add middleware, protect routes, update journal queries |
-| `oasis-web/package.json` | **Edit** — add `better-auth` |
-| `oasis-web/src/lib/auth-client.ts` | **Create** — Better Auth React client |
-| `oasis-web/src/pages/LoginPage.tsx` | **Create** — login form |
-| `oasis-web/src/pages/LoginPage.module.css` | **Create** — login page styles |
-| `oasis-web/src/components/RequireAuth.tsx` | **Create** — auth guard wrapper |
-| `oasis-web/src/main.tsx` | **Edit** — new routes, RequireAuth wrappers |
-| `oasis-web/src/Layout.tsx` | **Edit** — session-aware header (sign in/out) |
-| `oasis-web/src/hooks/useJournal.ts` | **Edit** — add `is_public` field |
-| `oasis-web/src/ui/components/JournalEditor/*` | **Edit** — add public toggle |
-| `oasis-web/src/ui/components/JournalList/*` | **Edit** — show public badge |
-| `oasis-web/src/pages/JournalPage.tsx` | **Edit** — conditional UI for anon vs auth |
+| `api/package.json` | **Edit** — add `better-auth`, `kysely`, `kysely-postgres-js` |
+| `api/src/auth.ts` | **Create** — Better Auth server config |
+| `api/src/index.ts` | **Edit** — mount auth handler, add middleware, protect routes, update journal queries |
+| `web/package.json` | **Edit** — add `better-auth` |
+| `web/src/lib/auth-client.ts` | **Create** — Better Auth React client |
+| `web/src/pages/LoginPage.tsx` | **Create** — login form |
+| `web/src/pages/LoginPage.module.css` | **Create** — login page styles |
+| `web/src/components/RequireAuth.tsx` | **Create** — auth guard wrapper |
+| `web/src/main.tsx` | **Edit** — new routes, RequireAuth wrappers |
+| `web/src/Layout.tsx` | **Edit** — session-aware header (sign in/out) |
+| `web/src/hooks/useJournal.ts` | **Edit** — add `is_public` field |
+| `web/src/ui/components/JournalEditor/*` | **Edit** — add public toggle |
+| `web/src/ui/components/JournalList/*` | **Edit** — show public badge |
+| `web/src/pages/JournalPage.tsx` | **Edit** — conditional UI for anon vs auth |
 | `scripts/seed-admin.ts` | **Create** — admin user seed script |
 | `.env.example` | **Edit** — add auth env vars |
 | `docker-compose.yml` | **Edit** — pass auth env vars to API container |
-| `oasis-web/nginx.conf` | **Edit** — add API proxy for production |
+| `web/nginx.conf` | **Edit** — add API proxy for production |

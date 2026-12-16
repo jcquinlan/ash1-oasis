@@ -14,7 +14,7 @@ const app = new Hono()
 // CORS — MCP clients are not browsers, keep it open
 app.use('/*', cors({ origin: '*' }))
 
-// Health check — verifies oasis-api is reachable
+// Health check — verifies api is reachable
 app.get('/health', async (c) => {
   const upstream = await api.healthCheck().catch(() => false)
   if (!upstream) {
@@ -26,7 +26,7 @@ app.get('/health', async (c) => {
 // Create a fresh MCP server + transport per request (stateless mode)
 function createMcpServer(): McpServer {
   const server = new McpServer({
-    name: 'oasis-mcp',
+    name: 'mcp',
     version: '1.0.0',
   })
   registerAllTools(server)
@@ -60,15 +60,15 @@ app.delete('/mcp', requireBearerToken, async (c) => {
 async function verifyUpstream() {
   const ok = await api.healthCheck().catch(() => false)
   if (!ok) {
-    console.error('FATAL: Cannot reach oasis-api — is it running?')
+    console.error('FATAL: Cannot reach api — is it running?')
     process.exit(1)
   }
-  log('startup', { message: 'oasis-api is reachable' })
+  log('startup', { message: 'api is reachable' })
 }
 
 await verifyUpstream()
 
-log('startup', { port, message: `oasis-mcp listening on port ${port}` })
+log('startup', { port, message: `mcp listening on port ${port}` })
 
 export default {
   port,

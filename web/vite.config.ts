@@ -9,7 +9,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://oasis-api:3001',
+        target: 'http://api:3001',
         changeOrigin: true,
       },
     },

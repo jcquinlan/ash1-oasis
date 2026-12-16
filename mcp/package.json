@@ -1,5 +1,5 @@
 {
-  "name": "oasis-mcp",
+  "name": "mcp",
   "scripts": {
     "dev": "bun run --hot src/index.ts",
     "deploy": "bun build --target=bun --outfile=./dest/server.js ./src/index.ts && bun run ./dest/server.js",

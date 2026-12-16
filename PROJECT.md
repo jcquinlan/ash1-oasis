@@ -9,8 +9,8 @@ All changes should have test coverage, and we are striving for simplicity and cl
 
 ## Tech Stack
 Use the existing services in the repo:
-- **Frontend**: React 18 + TypeScript + Vite (oasis-web)
-- **Backend**: Hono API server with raw SQL via `postgres` library (oasis-api)
+- **Frontend**: React 18 + TypeScript + Vite (web)
+- **Backend**: Hono API server with raw SQL via `postgres` library (api)
 - **Database**: PostgreSQL 16 (journal schema already exists)
 - **Editor**: Tiptap (existing WYSIWYG markdown editor — unchanged)
 - **Auth**: Better Auth (existing email/password auth — unchanged)

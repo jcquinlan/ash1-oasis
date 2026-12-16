@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync, existsSync } from 'fs'
 import { resolve } from 'path'
 
-const webRoot = resolve(__dirname, '../../oasis-web')
+const webRoot = resolve(__dirname, '../../web')
 
 describe('BlogFeedPage component', () => {
   const filePath = resolve(webRoot, 'src/pages/BlogFeedPage.tsx')
@@ -58,12 +58,12 @@ describe('PostCard component', () => {
 })
 
 describe('react-markdown dependency', () => {
-  test('is listed in oasis-web package.json', () => {
+  test('is listed in web package.json', () => {
     const pkg = JSON.parse(readFileSync(resolve(webRoot, 'package.json'), 'utf-8'))
     expect(pkg.dependencies['react-markdown']).toBeDefined()
   })
 
-  test('remark-gfm is listed in oasis-web package.json', () => {
+  test('remark-gfm is listed in web package.json', () => {
     const pkg = JSON.parse(readFileSync(resolve(webRoot, 'package.json'), 'utf-8'))
     expect(pkg.dependencies['remark-gfm']).toBeDefined()
   })

@@ -21,7 +21,7 @@ if [ "${NODE_ENV:-}" = "production" ]; then
   exit 1
 fi
 
-if docker compose -f "$REPO_ROOT/docker-compose.prod.yml" ps --quiet oasis 2>/dev/null | grep -q .; then
+if docker compose -f "$REPO_ROOT/docker-compose.prod.yml" ps --quiet db 2>/dev/null | grep -q .; then
   echo "FATAL: Production containers are running. This script is for development only." >&2
   echo "If you really need to reset production, do it manually with a backup first." >&2
   exit 1

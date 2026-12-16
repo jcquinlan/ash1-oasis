@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync, existsSync } from 'fs'
 import { resolve } from 'path'
 
-const webRoot = resolve(__dirname, '../../oasis-web')
+const webRoot = resolve(__dirname, '../../web')
 
 describe('BlogPostPage component', () => {
   const filePath = resolve(webRoot, 'src/pages/BlogPostPage.tsx')
