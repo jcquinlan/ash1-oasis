@@ -149,9 +149,49 @@ services:
       start_period: 10s
 
   # ---------------------------------------------------------------------------
+  # Umami Analytics
+  # ---------------------------------------------------------------------------
+  # Cookieless web analytics for jamescq.com and every other personal site.
+  # Caddy serves it at https://a.jamescq.com (dashboard and tracker script).
+  # Data lives in the "umami" database on the db service, created by
+  # scripts/db/init/08-umami.sql. Each site is one "website" in the dashboard.
+  #
+  # Pinned to an exact version: upgrade on purpose, by changing the tag.
+  umami:
+    container_name: jamescq-umami
+    image: ghcr.io/umami-software/umami:3.5.1
+    ports:
+      - "127.0.0.1:8084:3000"
+    restart: always
+    # The server has 2 GB of RAM. A runaway Umami gets killed and restarted
+    # instead of starving the site and the database.
+    mem_limit: 512m
+    environment:
+      # Generate both with: openssl rand -hex 32
+      - DATABASE_URL=postgresql://umami:${UMAMI_DB_PASSWORD:?Set UMAMI_DB_PASSWORD in .env}@db:5432/umami
+      - APP_SECRET=${UMAMI_APP_SECRET:?Set UMAMI_APP_SECRET in .env}
+      # Non-default names for the tracker script and collect endpoint, which
+      # ad blockers match on. Every site's script tag uses these, so changing
+      # them means editing every site.
+      - TRACKER_SCRIPT_NAME=s.js
+      - COLLECT_API_ENDPOINT=/api/c
+      - DISABLE_TELEMETRY=1
+    depends_on:
+      db:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ---------------------------------------------------------------------------
   # Database Backup Scheduler
   # ---------------------------------------------------------------------------
-  # Runs pg_dump daily at 3:00 AM, keeps 7 days of backups.
+  # Runs pg_dump of the site and Umami databases daily at 3:00 AM, keeps 7 days.
   # This is a long-running scheduler — starts with `up -d` alongside other services.
   #
   # For one-shot pre-deploy backups, use `docker compose exec` on the database
