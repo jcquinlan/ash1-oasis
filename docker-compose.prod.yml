@@ -105,6 +105,8 @@ services:
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+      # Required: without it the deploy stops here instead of shipping a dead signup form.
+      - BUTTONDOWN_API_KEY=${BUTTONDOWN_API_KEY:?Set BUTTONDOWN_API_KEY in .env}
     depends_on:
       oasis:
         condition: service_healthy

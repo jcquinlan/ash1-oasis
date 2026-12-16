@@ -148,8 +148,10 @@ jobs:
             # If this deploy breaks things, you know exactly which commit did it
             docker compose -f docker-compose.prod.yml pull
 
-            # Ensure the database is running before we do anything
-            docker compose -f docker-compose.prod.yml up -d oasis
+            # Ensure the database is running AND healthy before we do anything.
+            # --wait blocks on the healthcheck; without it, a recreated database
+            # is still starting when pg_dump runs and the deploy aborts.
+            docker compose -f docker-compose.prod.yml up -d --wait oasis
 
             # Pre-migration backup: one-shot pg_dump via exec (exits when done).
             # Do NOT use `docker compose run oasis-backup` — that starts the

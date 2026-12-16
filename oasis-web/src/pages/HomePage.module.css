@@ -104,6 +104,27 @@
   cursor: pointer;
 }
 
+.honeypot {
+  position: absolute;
+  left: -9999px;
+}
+
+.signupDone,
+.signupError {
+  width: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.signupDone {
+  max-width: 560px;
+  color: var(--fg-base);
+}
+
+.signupError {
+  color: var(--accent-coral);
+}
+
 .signupButton:disabled {
   opacity: 0.5;
   cursor: not-allowed;

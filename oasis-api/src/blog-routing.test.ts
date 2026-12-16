@@ -15,9 +15,9 @@ describe('main.tsx routing', () => {
     expect(source).toContain("import BlogPostPage from './pages/BlogPostPage'")
   })
 
-  test('has index route for BlogFeedPage', () => {
-    expect(source).toContain('<BlogFeedPage />')
-    expect(source).toMatch(/index.*element.*BlogFeedPage/)
+  test('has index route for HomePage and /blog route for BlogFeedPage', () => {
+    expect(source).toMatch(/index.*element.*HomePage/)
+    expect(source).toMatch(/path="blog".*element.*BlogFeedPage/)
   })
 
   test('has /blog/:slug route for BlogPostPage', () => {
@@ -53,11 +53,10 @@ describe('main.tsx routing', () => {
 describe('Layout.tsx navigation', () => {
   const source = readFileSync(resolve(webRoot, 'Layout.tsx'), 'utf-8')
 
-  test('has Blog nav link pointing to /', () => {
+  test('has Blog nav link pointing to /blog', () => {
     expect(source).toContain('Blog')
-    // Verify it links to /
     const blogNavSection = source.slice(0, source.indexOf('Blog') + 10)
-    expect(blogNavSection).toContain('to="/"')
+    expect(blogNavSection).toContain('to="/blog"')
   })
 
   test('has Journal nav link for authenticated users', () => {

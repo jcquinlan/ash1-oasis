@@ -72,6 +72,7 @@ services:
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
       - BETTER_AUTH_URL=${BETTER_AUTH_URL}
       - INTERNAL_API_KEY=${INTERNAL_API_KEY}
+      - BUTTONDOWN_API_KEY=${BUTTONDOWN_API_KEY:-}
     depends_on:
       oasis:
         condition: service_healthy

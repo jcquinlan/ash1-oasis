@@ -129,9 +129,8 @@ describe('component completeness', () => {
 describe('routing verification', () => {
   const mainSource = readFileSync(resolve(webRoot, 'main.tsx'), 'utf-8')
 
-  test('main.tsx has route for / (BlogFeedPage)', () => {
-    expect(mainSource).toContain('BlogFeedPage')
-    expect(mainSource).toMatch(/index.*element.*BlogFeedPage/)
+  test('main.tsx has route for /blog (BlogFeedPage)', () => {
+    expect(mainSource).toMatch(/path="blog".*element.*BlogFeedPage/)
   })
 
   test('main.tsx has route for /blog/:slug (BlogPostPage)', () => {
