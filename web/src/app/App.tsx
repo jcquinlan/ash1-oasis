@@ -24,6 +24,8 @@ export default function App() {
           <Route path="projects/new" element={<RequireAuth><ProjectNewPage /></RequireAuth>} />
           <Route path="projects/:id" element={<RequireAuth><ProjectDetailPage /></RequireAuth>} />
           <Route path="projects/:id/edit" element={<RequireAuth><ProjectEditPage /></RequireAuth>} />
+          {/* Unknown paths under /journal and /projects. Astro answers every other unknown URL with its 404 page. */}
+          <Route path="*" element={<p>Page not found.</p>} />
         </Route>
         <Route path="journal/new" element={<RequireAuth><JournalEditPage /></RequireAuth>} />
         <Route path="journal/:id" element={<JournalEditPage />} />

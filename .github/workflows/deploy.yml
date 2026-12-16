@@ -211,17 +211,23 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_KEY }}
           script: |
+            # Any failing line fails the deploy
+            set -euo pipefail
+
             echo "Waiting for services to be healthy..."
             sleep 10
 
-            # Check web frontend
-            curl -sf http://localhost:8081 > /dev/null && echo "✓ Web frontend is up" || exit 1
-
-            # The home page is real HTML with its SEO data, not an empty shell
-            curl -sf http://localhost:8081/ | grep -q 'application/ld+json' && echo "✓ Home page is server-rendered" || exit 1
-
-            # The blog renders on the server from the API
-            curl -sf http://localhost:8081/blog | grep -q '<h1' && echo "✓ Blog is server-rendered" || exit 1
+            # Web: up and able to reach the API
+            curl -sf http://localhost:8081/healthz > /dev/null
+            # Home and blog are real HTML, not an empty shell
+            curl -sf http://localhost:8081/ | grep -q 'application/ld+json'
+            curl -sf http://localhost:8081/blog | grep -q '<h1'
+            # Feeds for search engines and readers
+            curl -sf http://localhost:8081/sitemap.xml | grep -q '<urlset'
+            curl -sf http://localhost:8081/rss.xml | grep -q '<rss'
+            # Unknown URLs are real 404s
+            test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/definitely-not-a-page)" = 404
+            echo "✓ Web frontend is up"
 
             # Check API health endpoint
             curl -sf http://localhost:8082/api/health > /dev/null && echo "✓ API is up" || exit 1

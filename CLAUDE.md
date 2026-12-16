@@ -19,7 +19,7 @@ This repository is the source for **jamescq.com**, James's personal website, sel
 
 ```
 jamescq.com/
-├── web/           # React frontend
+├── web/           # Astro site (public pages) + React app (signed-in pages)
 ├── api/           # Hono API server
 ├── scripts/db/init/     # PostgreSQL initialization scripts
 ├── docker-compose.yml   # Development compose (with HMR)
@@ -28,7 +28,7 @@ jamescq.com/
 
 Services:
 - `db` - PostgreSQL 16 database container
-- `web` - React frontend (dev: 3000, prod: 8081)
+- `web` - Astro site on a Node server (dev: 3000, prod: 8081)
 - `api` - Hono API server (dev: 3001, prod: 8082)
 
 ## Development Commands
@@ -46,8 +46,8 @@ docker compose -f docker-compose.prod.yml up -d
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development server
-bun run build    # Build for production
-bun run preview  # Preview production build
+bun run build    # Type-check (astro check) and build for production
+bun run start    # Run the built server with Node
 ```
 
 ### API (api/)
@@ -59,8 +59,8 @@ bun run deploy   # Production server
 
 ## Technology Stack
 
-- **Runtime**: Bun for all services
-- **Frontend**: React 18 + TypeScript + Vite
+- **Runtime**: Bun for the API and MCP server; the web server runs on Node (Bun only installs its packages)
+- **Frontend**: Astro 7 (Node adapter, server output) + TypeScript; React 18 for the signed-in app
 - **Backend**: Hono framework
 - **Database**: PostgreSQL 16
 - **Containerization**: Docker with docker-compose
@@ -69,13 +69,16 @@ bun run deploy   # Production server
 
 ## Architecture Overview
 
-The frontend makes API calls to `/api/containers` and `/api/system` endpoints to fetch:
-- Docker container status via `docker ps` commands
-- System metrics from `/proc` filesystem (uptime, memory, load, disk usage)
+Caddy runs on the host (it is not in this repo). It sends `jamescq.com/api/*` to the API container and everything else to the web container.
 
-The API server executes shell commands using Bun.spawn to gather system information and returns JSON responses. The frontend polls these endpoints every 5 seconds for real-time updates.
+`web/` is an Astro site with two kinds of pages:
 
-Vite configuration restricts preview server to allow only `jamescq.com` as allowed host, suggesting this is deployed on that domain.
+- **Public pages** (`/`, `/blog`, `/blog/<slug>`, `/rss.xml`, `/sitemap.xml`) are HTML rendered by Astro and ship no React. The home page is prerendered at build time. Blog pages are rendered per request from the API (`web/src/lib/api.ts`, using `API_URL`), because posts live in Postgres. If the API fails, these pages return a 500, never an empty blog. SEO tags for every page are in `web/src/layouts/BaseLayout.astro`; site-wide text and links are in `web/src/lib/site.ts`.
+- **The signed-in app** (`/login`, `/dashboard`, `/journal/*`, `/projects/*`) is a React single-page app in `web/src/app/`. Astro serves a shell page and the app runs in the browser only (`client:only`). It calls the API directly, and the API's `requireAuth` is the security boundary.
+
+`/healthz` on the web server checks that the API is reachable. Docker's healthcheck and the deploy pipeline both use it.
+
+The dashboard polls `/api/containers` and `/api/system` every 5 seconds. The API gathers these with Bun.spawn (`docker ps`) and the `/proc` filesystem.
 
 ## Database Migrations
 

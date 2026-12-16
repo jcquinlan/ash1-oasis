@@ -6,7 +6,7 @@ My personal website: blog, journal, project planner, and a small server dashboar
 
 ```
 jamescq.com/
-├── web/              # React frontend
+├── web/              # Astro site + React app for signed-in pages
 ├── api/              # Hono API server
 ├── scripts/db/init/        # Idempotent PostgreSQL migrations (01-06)
 ├── .github/workflows/      # CI/CD pipeline
@@ -19,7 +19,7 @@ jamescq.com/
 | Service | Description | Dev Port | Prod Port |
 |---------|-------------|----------|-----------|
 | `db` | PostgreSQL 16 database | 5432 | internal |
-| `web` | React + Vite frontend | 3000 | 8081 |
+| `web` | Astro site (Node server) | 3000 | 8081 |
 | `api` | Hono API server | 3001 | 8082 |
 | `migrations` | Runs SQL migrations on startup | — | — |
 | `backup` | Daily pg_dump scheduler (prod) | — | — |
@@ -27,7 +27,7 @@ jamescq.com/
 ## Tech Stack
 
 - **Runtime**: Bun
-- **Frontend**: React 18 + TypeScript + Vite 6 + React Router 7
+- **Frontend**: Astro 7 (Node adapter) + TypeScript. Public pages are server-rendered HTML; the signed-in app is React 18 + React Router 7
 - **Backend**: Hono v4
 - **Database**: PostgreSQL 16
 - **Authentication**: Better Auth v1 (email/password, session-based)
@@ -86,7 +86,8 @@ cd api && bun test
 ```bash
 bun install      # Install dependencies
 bun run dev      # Development server
-bun run build    # Build for production
+bun run build    # Type-check and build for production
+bun run start    # Run the built server with Node
 ```
 
 #### API (api/)
