@@ -7,7 +7,7 @@ import { wearInk } from './creases.js'
 // Hashed by the build, so a changed photo is never served from an old cache.
 const FILES = import.meta.glob('./photos/*', { eager: true, query: '?url', import: 'default' })
 
-const PX_PER_CM = 48                         // ps2.js shrinks the result further
+const PX_PER_CM = 84                         // ps2.js shrinks the result further
 const PAPER = { instant: '#efede6', lustre: '#f3f0e8', glossy: '#f3f0e8', torn: '#f3f0e8' }
 
 function canvasOf(w, h) {

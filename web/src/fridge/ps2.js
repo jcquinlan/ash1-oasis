@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { INVERSE_DISTANCE, plane, spot, widen } from './lighting.js'
 
-// Draws the scene the way a PlayStation 2 game would have: a 448-line picture
-// stretched to fit, light worked out at the corners of each shape, shine looked
-// up in a small painted picture, one soft shadow, and a glow made from a tiny
-// blurred copy of the picture.
+// A PlayStation 2 game played on a 4K screen. The shapes, light and tricks are the
+// console's: few corners, light worked out at each of them, shine looked up in a
+// small painted picture, one soft shadow, and a glow made from a tiny blurred copy
+// of the picture. Only the sharpness is today's.
 
-const LINES = 448, GLOW = 64                  // picture height, and the glow picture's width
+const LINES = 2160, FEWEST = 448              // picture height at best, and on a device that can't keep up
+const SLOW = 40                               // ms a frame. Browsers saving power draw every 33, which is fine
+const GLOW = 64                               // the glow picture's width
 
 // ─── Painted reflections ────────────────────────────────────────────────────
 // Each is what a ball of that stuff would look like: the middle faces you.
@@ -73,12 +75,15 @@ export function ps2({ sun, window, stove, themes }) {
           // Every edge is equally soft, however high the thing casting it.
           float silhouette( sampler2D map, vec4 coord, vec4 slope ) {
             vec3 c = coord.xyz / coord.w;
-            float here = inverseDistance( c.z ), lit = 0.;
+            float here = inverseDistance( c.z ), spread = ${widen({ radius: sun.blur, angle: sun.angle })} * here, lit = 0.;
             vec2 grade = 2. * slope.xy * here / ( slope.z + dot( c.xy * 2. - 1., slope.xy ) );
-            for ( int i = 0; i < 49; i ++ ) {
-              vec2 o = ( vec2( float( i % 7 ), float( i / 7 ) ) - 3. ) / 3. * ${widen({ radius: sun.blur, angle: sun.angle })} * here;
-              lit += step( inverseDistance( texture2D( map, c.xy + o ).r ), here + dot( grade, o ) + .035 * here * here + .44 * slope.w * here * length( o ) );
-            }
+            #define LIT( o, lean ) step( inverseDistance( texture2D( map, c.xy + o ).r ), here + dot( grade, o ) + .035 * here * here + lean * slope.w * here * length( o ) )
+            // Most of the picture is nowhere near a shadow's edge, and a coarse, strict look settles it.
+            for ( int i = 0; i < 25; i ++ ) { vec2 o = ( vec2( float( i % 5 ), float( i / 5 ) ) - 2. ) / 2. * spread * 1.15; lit += LIT( o, 0. ); }
+            if ( lit > 24.5 ) return 1.;
+            lit = 0.;
+            vec2 nudge = fract( 52.9829189 * fract( vec2( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ), dot( gl_FragCoord.yx, vec2( .06711056, .00583715 ) ) ) ) ) - .5;
+            for ( int i = 0; i < 49; i ++ ) { vec2 o = ( vec2( float( i % 7 ), float( i / 7 ) ) - 3. + nudge ) / 3.5 * spread; lit += LIT( o, .44 ); }
             return lit / 49.;
           }`)
         .replace('#include <lights_fragment_begin>', /* glsl */`
@@ -117,9 +122,9 @@ export function ps2({ sun, window, stove, themes }) {
   return { lit, addLights }
 }
 
-// A photo as the disc would have stored it: small, few colors, and with its
+// A photo as the disc might have stored it: no bigger than needed, and with its
 // creases painted in instead of catching the light.
-export function smallPhoto(map, bumps, longest = 288, steps = 36) {
+export function smallPhoto(map, bumps, longest = 840, steps = 72) {
   const { width, height } = map.image, k = longest / Math.max(width, height)
   const w = Math.round(width * k), h = Math.round(height * k)
   const read = image => {
@@ -146,7 +151,7 @@ export function smallPhoto(map, bumps, longest = 288, steps = 36) {
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }'
 export function ps2Screen(renderer) {
   const target = (w, h, more) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...more })
-  const picture = target(4, 4, { depthBuffer: true, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  const picture = target(4, 4, { depthBuffer: true, samples: devicePixelRatio >= 2 ? 2 : 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const tiny = [target(GLOW, GLOW), target(GLOW, GLOW)]
   const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false })
   const blur = pass(/* glsl */`
@@ -169,15 +174,30 @@ export function ps2Screen(renderer) {
   stage.add(quad)
   const run = (material, to) => { quad.material = material; renderer.setRenderTarget(to); renderer.render(stage, eye) }
 
+  let lines = LINES, late = []
   return {
     glow(amount) { show.uniforms.uGlow.value = amount },
     // Sized by the shorter side, so a phone held upright is not a smear.
     resize(w, h) {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, LINES / Math.min(w, h)))
+      renderer.setPixelRatio(Math.min(devicePixelRatio, lines / Math.min(w, h)))
       renderer.setSize(w, h, false)
       picture.setSize(renderer.domElement.width, renderer.domElement.height)
       const tall = Math.max(8, Math.round(GLOW * h / w))
       tiny.forEach(t => t.setSize(GLOW, tall))
+    },
+    // Told how long each frame took. Returns true when it has settled for a
+    // smaller picture, and so needs resizing.
+    keepUp(ms) {
+      if (ms > 3000 || lines === FEWEST) return false       // a pause, not a slow frame
+      late.push(ms)
+      const waited = late.reduce((sum, t) => sum + t, 0)
+      if (late.length < 24 && (late.length < 5 || waited < 1500)) return false
+      const usual = late.sort((a, b) => a - b)[late.length >> 1]
+      late = []
+      if (usual < SLOW) return false
+      const now = Math.min(renderer.domElement.width, renderer.domElement.height)
+      lines = Math.max(FEWEST, now * Math.max(0.4, Math.min(0.8, Math.sqrt(25 / usual))))      // the cost goes with the area
+      return true
     },
     draw(scene, camera) {
       renderer.setRenderTarget(picture)

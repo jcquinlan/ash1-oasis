@@ -46,7 +46,7 @@ The home page is a fridge door drawn with three.js, in `web/src/fridge/`. If it 
 - `prints.js` and `photos/`: the photos. The pictures there now are drawn placeholders. To hang a real one, save it under the same name. The fridge won't load if a listed photo is missing
 - `refrigerator.js`, `kitchen.js`, `surfaces.js`: the fridge, the room and their painted textures
 - `light.js`: morning sun (light theme) and moonlight (dark theme)
-- `ps2.js`: the PlayStation 2 look
+- `ps2.js`: the look: PlayStation 2 shapes, light and tricks at up to 4K. Devices that fall behind get a smaller picture
 - `door.js`, `pile.js`, `stacking.js`, `sheet.js`: how things hang, stack, fall and bend
 
 ## Quick Start

@@ -105,12 +105,12 @@ export function buildFridge({ W, top, bottom, seam, sideHandles, CASE }, color, 
     const art = painted(3.4, 3.4, 22, ctx => {
       ctx.fillStyle = '#7a2417'; ctx.fillRect(0, 0, 3.4, 3.4)
       ctx.fillStyle = '#5b170e'; ctx.fillRect(0, 2.2, 3.4, 1.2)
-      ctx.translate(1.7, 1.12); ctx.strokeStyle = '#f6e6bf'; ctx.lineWidth = 0.15
+      ctx.save(); ctx.translate(1.7, 1.12); ctx.strokeStyle = '#f6e6bf'; ctx.lineWidth = 0.15
       for (let arm = 0; arm < 6; arm++) {             // a snowflake
         ctx.rotate(Math.PI / 3)
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -0.86); ctx.moveTo(-0.25, -0.76); ctx.lineTo(0, -0.5); ctx.lineTo(0.25, -0.76); ctx.stroke()
       }
-      ctx.setTransform(22, 0, 0, 22, 0, 0)
+      ctx.restore()
       ctx.fillStyle = '#f6e6bf'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       ctx.font = '700 0.95px Inter, sans-serif'; ctx.fillText('1000', 1.7, 2.84)
     })
