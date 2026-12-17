@@ -195,7 +195,7 @@ function note(lit, { w, h }) {
 
 // ─── Words ──────────────────────────────────────────────────────────────────
 function word(lit, { text }) {
-  const H = 1.15, THICK = 0.22
+  const H = 1.15, THICK = 0.42                 // cut from thick magnet sheet: a printed face on dark rubber
   const probe = document.createElement('canvas').getContext('2d')
   probe.font = '500 80px Georgia, serif'
   const W = probe.measureText(text).width / 80 * 0.78 + 0.5
@@ -207,7 +207,7 @@ function word(lit, { text }) {
   const print = at(solid(flat(new THREE.PlaneGeometry(W, H)), lit(new THREE.MeshStandardMaterial({ map, roughness: 0.6 }))), 0, THICK + 0.005, 0)
   print.castShadow = false                      // the tile under it already does
   const object = group(
-    solid(new THREE.BoxGeometry(W, THICK, H).translate(0, THICK / 2, 0), lit(new THREE.MeshStandardMaterial({ color: '#e9e3d7', roughness: 0.8 }))),
+    solid(new THREE.BoxGeometry(W, THICK, H).translate(0, THICK / 2, 0), lit(new THREE.MeshStandardMaterial({ color: '#4a4039', roughness: 0.8 }))),
     print)
   return { object, width: W, height: H, thickness: THICK + 0.01 }
 }
