@@ -1,9 +1,10 @@
 import * as THREE from 'three'
+import { PHONE } from './device.js'
 
 // Painted textures, in the spirit of a PlayStation 2 disc, with the wear and the
 // shading in the corners painted in. Sizes are given as the console would have
 // had them, in pixels per centimetre, and DETAIL is how much finer ours are.
-const DETAIL = 3
+const DETAIL = PHONE ? 2 : 3
 
 // The same "random" every time, so the fridge keeps its scratches when the
 // window changes size.

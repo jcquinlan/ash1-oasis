@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PHONE } from './device.js'
 
 // Wear from being handled: creases, dents and bent corners.
 //
@@ -33,7 +34,7 @@ export const CREASES = {
   ],
 }
 
-const PX = 40                                // surface map resolution, per cm
+const PX = PHONE ? 28 : 40                                // surface map resolution, per cm
 const WIDTH = 0.045                          // of the pressed line, cm
 
 const wobble = (t, seed) => Math.sin(t * 5.1 + seed) * 0.5 + Math.sin(t * 13.7 + seed * 2.3) * 0.3 + Math.sin(t * 31.3 + seed * 4.1) * 0.2

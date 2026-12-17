@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PHONE } from './device.js'
 import { INVERSE_DISTANCE, plane, spot, widen } from './lighting.js'
 
 // A PlayStation 2 game played on a 4K screen. The shapes, light and tricks are the
@@ -8,6 +9,7 @@ import { INVERSE_DISTANCE, plane, spot, widen } from './lighting.js'
 
 const LINES = 2160, FEWEST = 448              // picture height at best, and on a device that can't keep up
 const SLOW = 40                               // ms a frame. Browsers saving power draw every 33, which is fine
+const SHARPEST = PHONE ? 2.5 : 4     // pixels per page pixel. A phone's third one costs more than it shows
 const GLOW = 64                               // the glow picture's width
 
 // ─── Painted reflections ────────────────────────────────────────────────────
@@ -124,7 +126,7 @@ export function ps2({ sun, window, stove, themes }) {
 
 // A photo as the disc might have stored it: no bigger than needed, and with its
 // creases painted in instead of catching the light.
-export function smallPhoto(map, bumps, longest = 840, steps = 72) {
+export function smallPhoto(map, bumps, longest = PHONE ? 520 : 840, steps = 72) {
   const { width, height } = map.image, k = longest / Math.max(width, height)
   const w = Math.round(width * k), h = Math.round(height * k)
   const read = image => {
@@ -179,7 +181,7 @@ export function ps2Screen(renderer) {
     glow(amount) { show.uniforms.uGlow.value = amount },
     // Sized by the shorter side, so a phone held upright is not a smear.
     resize(w, h) {
-      renderer.setPixelRatio(Math.min(devicePixelRatio, lines / Math.min(w, h)))
+      renderer.setPixelRatio(Math.min(devicePixelRatio, SHARPEST, lines / Math.min(w, h)))
       renderer.setSize(w, h, false)
       picture.setSize(renderer.domElement.width, renderer.domElement.height)
       const tall = Math.max(8, Math.round(GLOW * h / w))
@@ -199,15 +201,15 @@ export function ps2Screen(renderer) {
       lines = Math.max(FEWEST, now * Math.max(0.4, Math.min(0.8, Math.sqrt(25 / usual))))      // the cost goes with the area
       return true
     },
-    draw(scene, camera) {
+    // `stirred`: something has moved, so the shadows need working out again.
+    draw(scene, camera, stirred) {
+      renderer.shadowMap.needsUpdate = stirred
       renderer.setRenderTarget(picture)
       renderer.render(scene, camera)
-      renderer.shadowMap.autoUpdate = false
       const { tFrom, uStep } = blur.uniforms
       tFrom.value = picture.texture; uStep.value.set(1 / tiny[0].width, 0); run(blur, tiny[0])
       tFrom.value = tiny[0].texture; uStep.value.set(0, 1 / tiny[0].height); run(blur, tiny[1])
       run(show, null)
-      renderer.shadowMap.autoUpdate = true
     },
   }
 }

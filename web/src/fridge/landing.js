@@ -30,8 +30,8 @@ export function landingMark(renderer) {
         float halo = max( far.r - max( close.r, here.r ), 0. );
         float pin = max( close.g - here.g, 0. );
         float light = max( line, pin );
-        float alpha = max( max( light * .95, halo * .4 ), here.r * .02 ) * uShow;
-        gl_FragColor = vec4( mix( vec3( .015, .01, .007 ), vec3( 1., .93, .79 ), max( light, here.r * .999 ) ), alpha );
+        float alpha = max( light * .95, halo * .4 ) * uShow;
+        gl_FragColor = vec4( mix( vec3( .015, .01, .007 ), vec3( 1., .93, .79 ), light ), alpha );
       }`,
   })
   const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material)
@@ -70,10 +70,8 @@ export function landingMark(renderer) {
       const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha()
       renderer.setClearColor(0x000000, 1)
       renderer.setRenderTarget(mask)
-      renderer.shadowMap.autoUpdate = false
       renderer.clear()
       renderer.render(scene, camera)
-      renderer.shadowMap.autoUpdate = true
       renderer.setRenderTarget(null)
       renderer.setClearColor(clear, alpha)
       made.forEach(m => m.dispose())
