@@ -7,7 +7,9 @@ const SIZE = 1024, MARGIN = 0.9                // mask pixels, and room around t
 export function landingMark(renderer) {
   const mask = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false })
   const material = new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    // Not `transparent`: those are drawn after everything solid, which would put
+    // it over the thing in the hand. Blended by hand, it is drawn in its turn.
+    blending: THREE.CustomBlending, depthTest: false, depthWrite: false, toneMapped: false,
     uniforms: { tMask: { value: mask.texture }, uSpan: { value: 1 }, uShow: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
     fragmentShader: /* glsl */`
@@ -35,7 +37,7 @@ export function landingMark(renderer) {
       }`,
   })
   const mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material)
-  mark.renderOrder = 5
+  mark.renderOrder = 0.9                        // over what is on the door, under what is held. See markHeld in main.js
   mark.frustumCulled = false
   mark.visible = false
 

@@ -165,11 +165,38 @@ function measure() {
 // little closer together on a short door.
 const freezerZ = z => view.top / 2 + z * Math.max(0.86, Math.min(1.2, -view.top / 30))
 
+// The camera leans a little toward the mouse, as a head would. Centimetres.
+// It only ever answers the hand, so Reduce Motion makes it smaller and keeps it.
+// On a phone it leans toward something being carried, and a finger pulling
+// sideways on bare door swings the view until it lets go.
+const LEAN = 2.6
+const lean = { x: 0, goal: 0 }
+function leanTo(across) {                           // -1 is the left of the window, 1 the right
+  lean.goal = Math.max(-1, Math.min(1, across)) * LEAN * (calm.matches ? 0.7 : 1)
+  wake(false)
+}
+function leaning(dt) {                              // returns whether it is still getting there
+  lean.x += (lean.goal - lean.x) * (1 - Math.exp(-dt * 5))
+  if (Math.abs(lean.goal - lean.x) < 0.004) lean.x = lean.goal
+  return lean.x !== lean.goal
+}
+let pulling = null                                  // a finger on bare door
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || press?.at.pointerId === e.pointerId) leanTo(e.clientX / view.w * 2 - 1)
+  else if (pulling?.id === e.pointerId) leanTo((pulling.x - e.clientX) / view.w * 2.5)
+})
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => {
+  if (e.pointerType === 'mouse') return
+  pulling = null
+  leanTo(0)
+})
+document.documentElement.addEventListener('mouseleave', () => leanTo(0))
+
 function lookDown() {
   const { far, start, scale, h } = view
   const z = start + (Math.max(0, scrollY) + h / 2) / scale
-  camera.position.set(0, far, z - far * 0.03)      // eyes a touch above the middle
-  camera.lookAt(0, 0, z)
+  camera.position.set(lean.x, far, z - far * 0.03)      // eyes a touch above the middle
+  camera.lookAt(lean.x * 0.25, 0, z)
   camera.updateMatrixWorld()
 }
 
@@ -268,6 +295,7 @@ function tick(now) {
   if (screen.keepUp(now - last)) screen.resize(view.w, view.h)
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
+  const swaying = leaning(dt)
   if (door.held && press) {
     // Carrying something to the edge of the window scrolls along with it.
     const { clientX, clientY } = press.at, edge = press.touch ? 56 : 80
@@ -278,12 +306,14 @@ function tick(now) {
   }
   const moving = stirred && stir(dt)
   lookDown()
-  intro.style.top = `${onScreen(0, 0, freezerZ(layout().text)).y}px`
+  const words = onScreen(0, 0, freezerZ(layout().text))
+  intro.style.top = `${words.y}px`
+  intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY)}px`      // it would cover things further down
   placeForm()
   screen.draw(scene, camera, stirred)
   stirred = moving || !!door.held || !!playing
-  if (stirred) requestAnimationFrame(tick)
+  if (stirred || swaying) requestAnimationFrame(tick)
   else {
     running = false
     if (unsaved) remember(door.places())
@@ -336,6 +366,7 @@ const usingForm = (e, hit) => hit?.id === 'note' && (e.target === field || e.tar
 stage.addEventListener('pointerdown', e => {
   if (e.button || press || waiting || e.target.closest('a, #corner')) return
   const hit = door.pick(rayAt(e))
+  if (!hit && e.pointerType !== 'mouse') pulling = { id: e.pointerId, x: e.clientX }
   if (!hit || usingForm(e, hit)) return
   if (e.pointerType === 'mouse') {
     e.preventDefault()
@@ -453,7 +484,19 @@ putBack.addEventListener('click', () => {
 })
 // The toggle itself is in pages/index.astro.
 new MutationObserver(() => { dress(); wake() }).observe(document.documentElement, { attributeFilter: ['data-theme'] })
-phone.addEventListener('change', () => { measure(); arrange(); reprint(); frame() })
+phone.addEventListener('change', () => {
+  // Whatever was in the hand goes back where it was last saved. Letting go of it
+  // properly would save this layout's places under the other one's name.
+  forget()
+  playing?.letGo()
+  playing = press = null
+  unsaved = false
+  stage.classList.remove('holding')
+  measure()
+  arrange()
+  reprint()
+  frame()
+})
 // A tap on something lying over the button must not press the button.
 stage.addEventListener('click', e => {
   if (e.target === join && e.detail && door.pick(rayAt(e))?.id !== 'note') e.preventDefault()
