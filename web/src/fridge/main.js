@@ -17,17 +17,19 @@ const canvas = document.getElementById('desk')
 const stage = document.getElementById('stage')
 const intro = document.getElementById('intro')
 const form = document.getElementById('signup')
+const corner = document.getElementById('corner')
 const putBack = document.getElementById('put-back')
 const spacer = document.getElementById('spacer')
 const phone = matchMedia('(max-width: 700px)')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const shape = () => (phone.matches ? 'tall' : 'wide')
+const shape = () => (phone.matches ? 'phone' : 'wide')
 const layout = () => LAYOUTS[shape()]
 const theme = () => document.documentElement.dataset.theme
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' })
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap      // ps2.js does its own softening
+renderer.shadowMap.autoUpdate = false
 const screen = ps2Screen(renderer)
 
 const scene = new THREE.Scene()
@@ -151,7 +153,7 @@ function measure() {
   const w = stage.clientWidth, h = stage.clientHeight
   const { across, margin, above, fridge, sideHandles, tallFreezer } = layout()
   const half = Math.tan(camera.fov * Math.PI / 360), scale = w / across          // pixels per centimetre at the door
-  const tall = tallFreezer ?? Math.max(26, h / scale - above - 2.6)
+  const tall = tallFreezer ?? Math.max(26, Math.min(36, h / scale - above - 2.6))
   const below = 6.4                                // kick plate and a bit of floor
   Object.assign(view, {
     w, h, scale, far: h / scale / 2 / half, width: across - margin * 2,
@@ -234,11 +236,17 @@ field.addEventListener('focus', () => {
   door.raise('note')
   unsaved ||= !!saved[shape()]                     // it is now on top of the pile, which is part of the arrangement
   reprint()
-  // Tabbing to it has to bring it into view, since it is not really on the page.
-  const y = field.getBoundingClientRect().top
-  if (y < 60 || y > view.h - 120) scrollBy({ top: y - view.h / 2, behavior: calm.matches ? 'auto' : 'smooth' })
+  reveal()
 })
-addEventListener('scroll', () => wake(), { passive: true })
+// Tabbing to the field, or a phone's keyboard opening over it, has to bring it
+// into view, since it is not really on the page.
+function reveal() {
+  if (document.activeElement !== field) return
+  const { offsetTop: top, height } = visualViewport, y = field.getBoundingClientRect().top
+  if (y < top + 60 || y > top + height - 120) scrollBy({ top: y - top - height * 0.45, behavior: calm.matches ? 'auto' : 'smooth' })
+}
+visualViewport.addEventListener('resize', reveal)
+addEventListener('scroll', () => wake(false), { passive: true })
 field.addEventListener('blur', reprint)
 
 function dress(power = 1) {
@@ -247,8 +255,10 @@ function dress(power = 1) {
 }
 
 // ─── Drawing, only while something moves ────────────────────────────────────
+let stirred = true                                  // anything but the page scrolling has happened
 let unsaved = false, running = false, last = 0, warm = calm.matches ? 1 : 0
-function wake() {
+function wake(stir = true) {
+  stirred ||= stir
   if (running) return
   running = true
   last = performance.now()
@@ -260,12 +270,28 @@ function tick(now) {
   last = now
   if (door.held && press) {
     // Carrying something to the edge of the window scrolls along with it.
-    const { clientX, clientY } = press.at, edge = 80
-    const pull = Math.max(0, clientY - view.h + edge) - Math.max(0, edge - clientY)
-    if (press.far && pull) scrollBy(0, pull * 14 * dt)
+    const { clientX, clientY } = press.at, edge = press.touch ? 56 : 80
+    const pull = Math.max(0, clientY - innerHeight + edge) - Math.max(0, edge - clientY)
+    if (press.far && pull) scrollBy(0, pull * (press.touch ? 9 : 14) * dt)
     lookDown()
-    door.point(rayAt({ clientX, clientY }))
+    door.point(rayAt({ clientX, clientY: clientY - press.lift }))
   }
+  const moving = stirred && stir(dt)
+  lookDown()
+  intro.style.top = `${onScreen(0, 0, freezerZ(layout().text)).y}px`
+  if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY)}px`      // it would cover things further down
+  placeForm()
+  screen.draw(scene, camera, stirred)
+  stirred = moving || !!door.held || !!playing
+  if (stirred) requestAnimationFrame(tick)
+  else {
+    running = false
+    if (unsaved) remember(door.places())
+    unsaved = false
+  }
+}
+// Moves everything on by a moment. Returns whether anything is still moving.
+function stir(dt) {
   let moving = door.step(dt)
   for (const t of things) {
     const it = door.items.get(t.id)
@@ -290,18 +316,9 @@ function tick(now) {
     const it = door.items.get(id)
     lay(object, it)
   }
-  lookDown()
-  intro.style.top = `${onScreen(0, 0, freezerZ(layout().text)).y}px`
-  placeForm()
   // A click is not a move, so the outline waits until the hand has gone somewhere.
   if (landing.show(door.held && press?.far ? door.landing() : null, dt)) moving = true
-  screen.draw(scene, camera)
-  if (moving || door.held || playing) requestAnimationFrame(tick)
-  else {
-    running = false
-    if (unsaved) remember(door.places())
-    unsaved = false
-  }
+  return moving
 }
 
 // ─── Hands ──────────────────────────────────────────────────────────────────
@@ -317,37 +334,73 @@ let press = null                                    // where and when the finger
 // Typing and pressing Join belong to the form, unless something is lying over it.
 const usingForm = (e, hit) => hit?.id === 'note' && (e.target === field || e.target === join)
 stage.addEventListener('pointerdown', e => {
-  if (e.button || press || e.target.closest('a, .corner')) return
-  const ray = rayAt(e), hit = door.pick(ray)
+  if (e.button || press || waiting || e.target.closest('a, #corner')) return
+  const hit = door.pick(rayAt(e))
   if (!hit || usingForm(e, hit)) return
-  e.preventDefault()
+  if (e.pointerType === 'mouse') {
+    e.preventDefault()
+    pickUp(hit, e)
+  } else waiting = { hit, at: e, x: e.clientX, y: e.clientY, timer: setTimeout(() => pickUp(hit, waiting.at), HOLD) }
+})
+// A finger could be about to scroll, tap or pick something up, and the door is
+// covered in things. So a swipe up or down scrolls, whatever it started on.
+// Holding still, or pulling sideways, picks the thing up.
+const HOLD = 190                                    // ms
+let waiting = null                                  // a finger that has not made up its mind
+const otherFinger = e => { const mine = (press ?? waiting)?.at; return !!mine && mine.pointerId !== e.pointerId }
+function forget() {
+  clearTimeout(waiting?.timer)
+  waiting = null
+}
+function pickUp(hit, e) {
+  forget()
+  const touch = e.pointerType !== 'mouse', it = door.items.get(hit.id)
   document.activeElement?.blur()
   stage.setPointerCapture(e.pointerId)
-  press = { hit, at: e, x: e.clientX, y: e.clientY, t: performance.now(), far: false }
+  // Something smaller than a fingertip is held above the finger, to be seen.
+  const lift = touch && (it.sheet ?? it).height * view.scale < 90 ? 44 : 0
+  press = { hit, at: e, x: e.clientX, y: e.clientY, t: performance.now(), far: false, lift, touch }
   const t = thing(hit.id)
   if (t?.hold?.(hit)) playing = t
   else {
     door.grab(hit)
-    door.point(ray)
+    door.point(rayAt(e))
     markHeld(hit.id)
     traceLanding(hit.id)
   }
+  if (touch) {
+    navigator.vibrate?.(8)
+    hint.done()
+  }
   stage.classList.add('holding')
   wake()
-})
+}
 stage.addEventListener('pointermove', e => {
+  if (otherFinger(e)) return
+  if (waiting) {
+    const dx = Math.abs(e.clientX - waiting.x), dy = Math.abs(e.clientY - waiting.y)
+    waiting.at = e
+    if (dx > 9 && dx > dy * 1.3) pickUp(waiting.hit, e)
+    else if (dy > 9) forget()                      // the browser is scrolling
+    return
+  }
   const ray = rayAt(e)
   if (press) press.at = e
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press.far = true
   if (playing) {
     for (const step of e.getCoalescedEvents?.() ?? [e]) playing.drag(door.pointOn(playing.id, rayAt(step)))
     wake()
-  } else if (door.held) door.point(ray)
+  } else if (door.held) wake()
   else if (e.pointerType === 'mouse') {
     const hit = door.pick(ray)
     stage.style.cursor = hit ? 'grab' : ''
   }
 })
+function tap(hit) {
+  const toy = thing(hit.id)
+  if (toy?.tap) toy.tap(hit)
+  else door.flick(hit.id)
+}
 function letGo() {
   if (!press) return
   const { hit, far, t } = press, tapped = !far && performance.now() - t < 350
@@ -359,21 +412,36 @@ function letGo() {
   }
   playing = press = null
   if (tapped) {
-    const toy = thing(hit.id)
-    if (toy?.tap) toy.tap(hit)
-    else door.flick(hit.id)
+    tap(hit)
   }
   stage.classList.remove('holding')
   wake()
 }
-stage.addEventListener('pointerup', letGo)
-stage.addEventListener('pointercancel', letGo)
-// On a phone, a finger on something plays with it and a finger on bare door scrolls.
-stage.addEventListener('touchstart', e => {
-  if (e.target.closest('a, .corner')) return
-  const hit = door.pick(rayAt(e.touches[0]))
-  if (press || (hit && !usingForm(e, hit))) e.preventDefault()
-}, { passive: false })
+stage.addEventListener('pointerup', e => {
+  if (otherFinger(e)) return
+  if (!waiting) return letGo()
+  const { hit } = waiting
+  forget()
+  tap(hit)
+  wake()
+})
+stage.addEventListener('pointercancel', e => {
+  if (otherFinger(e)) return
+  forget()
+  letGo()
+})
+// Once something is in the hand the page must not scroll under it.
+stage.addEventListener('touchmove', e => { if (press && e.cancelable) e.preventDefault() }, { passive: false })
+stage.addEventListener('contextmenu', e => { if (press || waiting) e.preventDefault() })
+
+// Nothing on a phone says the things can be picked up, so say it once.
+const hint = (() => {
+  const KEY = 'fridge-hint', seen = () => { try { return localStorage.getItem(KEY) } catch { return true } }
+  if (!matchMedia('(pointer: coarse)').matches || seen()) return { done() {} }
+  const note = Object.assign(document.createElement('p'), { id: 'fridge-hint', textContent: 'Press and hold anything to move it' })
+  stage.append(note)
+  return { done() { note.remove(); try { localStorage.setItem(KEY, '1') } catch { /* it will say it again */ } } }
+})()
 
 putBack.addEventListener('click', () => {
   unsaved = false

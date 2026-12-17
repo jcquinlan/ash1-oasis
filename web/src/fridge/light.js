@@ -1,3 +1,4 @@
+import { PHONE } from './device.js'
 import { ps2 } from './ps2.js'
 import { windowLight } from './surfaces.js'
 
@@ -12,7 +13,7 @@ export const THEMES = {
 
 // `blur` is how soft every shadow's edge is, in centimetres.
 export const { addLights, lit } = ps2({
-  sun: { from: [-62, 88, -62], at: [2, 0, 10], angle: 0.6, map: 4096, blur: 0.2 },
+  sun: { from: [-62, 88, -62], at: [2, 0, 10], angle: 0.6, map: PHONE ? 2048 : 4096, blur: 0.2 },
   window: windowLight(), stove: [42, 20, 13],
   themes: THEMES,
 })
