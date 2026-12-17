@@ -7,10 +7,13 @@ import { frontAt, settleOn } from './stacking.js'
 
 const HAND = 4.4               // how far something in the hand is from the door, cm
 const SNAP = 34                // how fast a magnet jumps back on
-const SWING = {
-  held: { pull: 70, calm: 4.5, sway: 0.085 },   // in the hand: free to swing
-  stuck: { pull: 95, calm: 6.5 },               // on the door: the paper drags on it
-}
+const STUCK = { pull: 95, calm: 6.5 }           // swinging on the door, where the paper drags on it
+// In the hand, the far side of a thing trails behind the fingers: how far it
+// leans, in radians, when the hand speeds up and when it just keeps moving.
+// `at` is the hand's speed-up (cm/s each second) or speed (cm/s) that gets most
+// of the way there. More than that adds little, however hard it is flung.
+const TRAIL = { jolt: { most: 0.3, at: 800 }, drag: { most: 0.16, at: 130 } }
+const GRAVITY = 981
 const FLAT = { y: 0, sx: 0, sz: 0 }
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
@@ -219,15 +222,22 @@ export class Door extends Pile {
     const z = clamp(h.ray.origin.z + h.ray.direction.z * t - grip.z, area.top + Math.min(tall, 5), area.bottom - Math.min(tall, 5))
     const ease = 1 - Math.exp(-dt * 28)
     const vx = (x - it.x) * ease / dt, vz = (z - it.z) * ease / dt
-    const jerk = clamp((vx - it.vx) / dt, -2500, 2500)
+    const jolt = [(vx - it.vx) * 20, (vz - it.vz) * 20]
     it.vx += (vx - it.vx) * (1 - Math.exp(-dt * 20))
     it.vz += (vz - it.vz) * (1 - Math.exp(-dt * 20))
 
-    const { pull, calm, sway } = SWING.held
+    // From the fingers to its middle. Held by the top, the bottom trails. Held by
+    // the bottom, the top does. Held by the middle, nothing has far to swing.
+    const mx = -grip.x, mz = -grip.z, arm = Math.hypot(mx, mz), { width, height } = sheet ?? it
+    const reach = Math.max(arm, Math.hypot(width, height) * 0.3)
+    const trail = (a, v) => TRAIL.jolt.most * Math.tanh(a / TRAIL.jolt.at) + TRAIL.drag.most * Math.tanh(v / TRAIL.drag.at)
+    const push = (mx * trail(jolt[1], it.vz) - mz * trail(jolt[0], it.vx)) / reach
+    // It swings as fast as a real one that size would, and always settles upright,
+    // even held by the bottom, because nobody wants their photo to flip over.
+    const spring = clamp(GRAVITY * arm / ((width ** 2 + height ** 2) / 12 + arm ** 2), 55, 130)
     const upright = sheet ? 0 : it.lean
-    it.vr += (-(it.r - upright) * pull - jerk * sway * (sheet ? 1 : 0.4)) * dt
-    it.vr *= Math.exp(-calm * dt)
-    const r = clamp(it.r + it.vr * dt, upright - 0.8, upright + 0.8)
+    it.vr += ((upright + push - it.r) * spring - it.vr * 0.64 * Math.sqrt(spring)) * dt
+    const r = it.r + it.vr * dt
     const after = toWorld({ x: 0, z: 0, r }, h.gx, h.gz)     // swing about the fingers
     it.x += vx * dt + grip.x - after.x
     it.z += vz * dt + grip.z - after.z
@@ -278,7 +288,7 @@ function follow({ sheet, magnet }) {
 }
 
 function swing(it, dt) {
-  const { pull, calm } = SWING.stuck
+  const { pull, calm } = STUCK
   const pin = it.magnet ?? { x: 0, z: 0 }
   const before = toWorld(it, pin.x, pin.z)
   it.vr = (it.vr - (it.r - it.lean) * pull * dt) * Math.exp(-calm * dt)
