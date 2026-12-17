@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { dust, LEAVES, leafUniforms } from './air.js'
 import { PHONE } from './device.js'
 import { INVERSE_DISTANCE, plane, spot, widen } from './lighting.js'
 
@@ -59,7 +60,7 @@ export function ps2({ sun, window, stove, themes }) {
       blending: src.blending, blendSrc: src.blendSrc, blendDst: src.blendDst,
     })
     m.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, uniforms)
+      Object.assign(shader.uniforms, uniforms, leafUniforms)
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'uniform vec3 uSunAt, uStoveAt; varying vec3 vLight; varying vec2 vBall;\nvoid main() {')
         .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
@@ -74,6 +75,7 @@ export function ps2({ sun, window, stove, themes }) {
           uniform vec3 uSun, uRoom, uSpill; uniform sampler2D uGloss, uChrome; uniform vec3 uShine;
           varying vec3 vLight; varying vec2 vBall;
           ${INVERSE_DISTANCE}
+          ${LEAVES}
           // Every edge is equally soft, however high the thing casting it.
           float silhouette( sampler2D map, vec4 coord, vec4 slope ) {
             vec3 c = coord.xyz / coord.w;
@@ -92,7 +94,8 @@ export function ps2({ sun, window, stove, themes }) {
           float sunny = 1.; vec3 pane = vec3( 1. );
           #if NUM_SPOT_LIGHT_SHADOWS > 0
             sunny = silhouette( spotShadowMap[ 0 ], vSpotLightCoord[ 0 ], ${plane(sun)} );
-            pane = texture2D( spotLightMap[ 0 ], vSpotLightCoord[ 0 ].xy / vSpotLightCoord[ 0 ].w ).rgb;
+            vec2 spot = vSpotLightCoord[ 0 ].xy / vSpotLightCoord[ 0 ].w;
+            pane = texture2D( spotLightMap[ 0 ], spot ).rgb * betweenLeaves( spot );
           #endif
           // Shadows also darken the room light a little, so things sit on the door even out of the sun.
           vec3 light = uSun * pane * vLight.x * sunny + uRoom * vLight.y * mix( .56, 1., sunny ) + uSpill * vLight.z;
@@ -113,13 +116,15 @@ export function ps2({ sun, window, stove, themes }) {
     const lamp = spot(sun)
     lamp.map = window
     scene.add(lamp, lamp.target)
-    return (theme, power = 1) => {
+    const keepDustAround = dust(scene, { sun: uniforms.uSun, window, beam: lamp.shadow.matrix })
+    const setLights = (theme, power = 1) => {
       const t = themes[theme]
       uniforms.uSun.value.set(t.sun).multiplyScalar(t.strength * power)
       uniforms.uRoom.value.set(t.room).multiplyScalar(t.roomStrength)
       uniforms.uSpill.value.set(t.spill)
       uniforms.uShine.value.set(t.shine)
     }
+    return { setLights, keepDustAround }
   }
   return { lit, addLights }
 }
