@@ -23,9 +23,9 @@ const leavesGlsl = look => /* glsl */`
   uniform sampler2D uLeaves; uniform float uTime, uGust;
   float betweenLeaves( vec2 p ) {
     // Each branch swings as one, and the leaves on it flutter out of step.
-    vec2 flutter = vec2( sin( p.y * 41. + uTime * 2.3 ) + sin( p.x * 67. - uTime * 3.1 ), sin( p.x * 47. + uTime * 2.7 ) ) * .004;
-    vec2 near = p * 3.1 + ( flutter + vec2( sin( uTime * .9 ) + .5 * sin( uTime * 1.7 ), .6 * sin( uTime * 1.15 ) ) * .017 ) * ( .25 + uGust );
-    vec2 far = p.yx * 2.3 + .37 + ( flutter.yx + vec2( sin( uTime * .7 + 2. ), sin( uTime * .83 ) ) * .011 ) * ( .2 + uGust );
+    vec2 flutter = vec2( sin( p.y * 41. + uTime * 2.3 ) + sin( p.x * 67. - uTime * 3.1 ), sin( p.x * 47. + uTime * 2.7 ) ) * .0055;
+    vec2 near = p * 3.1 + ( flutter + vec2( sin( uTime * .9 ) + .5 * sin( uTime * 1.7 ), .6 * sin( uTime * 1.15 ) ) * .022 ) * ( .5 + uGust );
+    vec2 far = p.yx * 2.3 + .37 + ( flutter.yx + vec2( sin( uTime * .7 + 2. ), sin( uTime * .83 ) ) * .014 ) * ( .4 + uGust );
     float light = ${look('near')} * mix( .42, 1., ${look('far')} );
     // The tree stands to one side, so the sun comes in clearer past its edge.
     return mix( light, 1., .06 + .42 * smoothstep( .45, .2, p.x + .12 * sin( p.y * 9. ) ) );
@@ -91,13 +91,13 @@ function outOfFocus(canvas) {
   return small
 }
 
-// Moves the wind on. Mostly the air is nearly still, with a breeze every so
-// often. `gentle` is for people who have asked for less motion.
+// Moves the wind on. The leaves always sway a little, and every so often a
+// breeze comes through. `gentle` is for people who have asked for less motion.
 let clock = 20
 export function blow(dt, gentle) {
   const speed = gentle ? 0.5 : 1
   clock += dt * speed
-  const breeze = Math.max(0, Math.sin(clock * 0.37) + 0.6 * Math.sin(clock * 0.23 + 1) - 0.35) / 1.25
+  const breeze = Math.max(0, Math.sin(clock * 0.37) + 0.6 * Math.sin(clock * 0.23 + 1) - 0.1) / 1.5
   air.uGust.value = Math.min(1, breeze) * speed
   air.uTime.value += dt * speed * (0.7 + 0.6 * breeze)
   air.uDrift.value += dt * speed * (1 + 1.5 * breeze)
