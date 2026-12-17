@@ -9,6 +9,7 @@ import { plastic, solid } from './models.js'
 //   hold(p)        a finger went down at p; return true to keep the finger
 //   drag(p)        that finger moved
 //   letGo()        and lifted
+//   look(p)        something worth watching is at p on the door, or null
 // Points on a thing are { x, z } in centimetres from its middle, z down.
 
 const UP = -Math.PI / 2
@@ -40,7 +41,7 @@ function googlyEye(lit, { r = 1.2 } = {}) {
   dome.position.y = 0.2
   dome.userData.late = true
   const room = r * 0.42, p = { x: 0, z: room, vx: 0, vz: 0 }
-  let last = null, lastV = { x: 0, z: 0 }
+  let last = null, lastV = { x: 0, z: 0 }, watching = null
   const show = it => {
     // The pupil rolls in world directions, so undo the eye's own turn.
     const c = Math.cos(it?.r ?? 0), s = Math.sin(it?.r ?? 0)
@@ -49,6 +50,7 @@ function googlyEye(lit, { r = 1.2 } = {}) {
   show()
   return {
     sticker: true, object: group(white, pupil, dome), width: r * 2, height: r * 2, thickness: 0.7,
+    look(at) { watching = at },
     tap() { p.vx += (Math.random() - 0.5) * 60 * r; p.vz -= 26 * r },
     step(dt, it) {
       const v = last ? { x: (it.x - last.x) / dt, z: (it.z - last.z) / dt } : lastV
@@ -57,8 +59,16 @@ function googlyEye(lit, { r = 1.2 } = {}) {
       p.vz -= kick(v.z, lastV.z)
       last = { x: it.x, z: it.z }
       lastV = v
-      p.vz += 120 * dt
-      const drag = Math.exp(-1.1 * dt)
+      // Watching something, the pupil is pulled toward it. Otherwise it just falls.
+      const goal = { x: 0, z: room }
+      if (watching) {
+        const dx = watching.x - it.x, dz = watching.z - it.z, far = Math.hypot(dx, dz)
+        const out = room * Math.min(1, far / (r * 1.3)) / Math.max(far, 0.001)
+        Object.assign(goal, { x: dx * out, z: dz * out })
+        p.vx += (goal.x - p.x) * 260 * dt
+        p.vz += (goal.z - p.z) * 260 * dt
+      } else p.vz += 120 * dt
+      const drag = Math.exp(-(watching ? 22 : 1.1) * dt)
       p.vx *= drag; p.vz *= drag
       p.x += p.vx * dt; p.z += p.vz * dt
       const d = Math.hypot(p.x, p.z)
@@ -68,8 +78,8 @@ function googlyEye(lit, { r = 1.2 } = {}) {
         if (out > 0) { p.vx -= nx * out * 1.45; p.vz -= nz * out * 1.45 }
       }
       show(it)
-      const resting = Math.abs(p.x) < 0.01 && p.z > room * 0.99 && Math.hypot(p.vx, p.vz) < 2.4
-      if (resting) { p.vx = p.vz = 0; p.x = 0; p.z = room; show(it) }
+      const resting = Math.hypot(goal.x - p.x, goal.z - p.z) < (watching ? 0.006 : 0.01) && Math.hypot(p.vx, p.vz) < (watching ? 0.2 : 2.4)
+      if (resting) { p.vx = p.vz = 0; p.x = goal.x; p.z = goal.z; show(it) }
       return !resting
     },
   }

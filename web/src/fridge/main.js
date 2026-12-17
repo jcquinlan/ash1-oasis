@@ -130,6 +130,7 @@ function remember(places) {
   store()
 }
 function arrange() {
+  seen.clear()
   for (const t of things) scene.remove(t.object)
   things = buildThings()
   for (const t of things) scene.add(t.object)
@@ -184,15 +185,16 @@ function leaning(dt) {                              // returns whether it is sti
 }
 let pulling = null                                  // a finger on bare door
 addEventListener('pointermove', e => {
+  pointer = { clientX: e.clientX, clientY: e.clientY }
   if (e.pointerType === 'mouse' || press?.at.pointerId === e.pointerId) leanTo(e.clientX / view.w * 2 - 1)
   else if (pulling?.id === e.pointerId) leanTo((pulling.x - e.clientX) / view.w * 2.5)
 })
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => {
   if (e.pointerType === 'mouse') return
-  pulling = null
+  pulling = pointer = null
   leanTo(0)
 })
-document.documentElement.addEventListener('mouseleave', () => leanTo(0))
+document.documentElement.addEventListener('mouseleave', () => { pointer = null; leanTo(0) })
 
 function lookDown() {
   const { far, start, scale, h } = view
@@ -284,6 +286,29 @@ function dress(power = 1) {
   screen.glow(THEMES[theme()].glow)
 }
 
+// ─── Googly eyes ────────────────────────────────────────────────────────────
+// An eye watches the mouse, or a finger moving something, while it is close by.
+const NOTICE = 13                                   // cm
+let pointer = null                                  // where it is in the window
+const seen = new Map()                              // what each eye was last watching
+function watch() {                                  // returns whether an eye has something new to look at
+  const ray = pointer && rayAt(pointer), t = ray && -ray.origin.y / ray.direction.y
+  const at = ray && { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t }
+  let news = false
+  for (const eye of things) {
+    if (!eye.look) continue
+    const it = door.items.get(eye.id), was = seen.get(eye.id) ?? null
+    const near = at && !it.away && !door.inHand(it) && Math.hypot(at.x - it.x, at.z - it.z) < NOTICE
+    const now = near ? at : null
+    if (!now && !was) continue
+    if (now && was && Math.hypot(now.x - was.x, now.z - was.z) < 0.02) continue
+    eye.look(now)
+    seen.set(eye.id, now)
+    news = true
+  }
+  return news
+}
+
 // ─── Drawing ────────────────────────────────────────────────────────────────
 // Every frame while something moves. While only the light and the dust do, about
 // 30 a second, without shadows or physics. After a while alone, not at all.
@@ -319,6 +344,7 @@ function tick(now) {
     lookDown()
     door.point(rayAt({ clientX, clientY: clientY - press.lift }))
   }
+  if (watch()) stirred = true
   const moving = stirred && stir(dt)
   blow(dt, calm.matches)
   lookDown()
