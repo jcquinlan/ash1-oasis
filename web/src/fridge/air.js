@@ -5,6 +5,10 @@ import { dice } from './surfaces.js'
 // What is in the air: a tree outside the window, whose leaves dapple the light
 // and stir when there is a breeze, and dust, which shows where the light is.
 
+// The tree is well back from the window, so its shadow has no hard edges. This is
+// how far they spread, in texture pixels. At 2 the leaves melt into haze.
+const SOFT = 1
+
 const air = {
   uLeaves: { value: leafTexture() },
   uTime: { value: 0 },                        // seconds of wind so far
@@ -26,7 +30,7 @@ const leavesGlsl = look => /* glsl */`
     // The tree stands to one side, so the sun comes in clearer past its edge.
     return mix( light, 1., .06 + .42 * smoothstep( .45, .2, p.x + .12 * sin( p.y * 9. ) ) );
   }`
-export const LEAVES = leavesGlsl(at => `texture2D( uLeaves, ${at}, ${PHONE ? '.6' : '1.1'} ).r`)      // the bias blurs it, as distance would
+export const LEAVES = leavesGlsl(at => `texture2D( uLeaves, ${at} ).r`)
 
 // Sprays of leaves, white where the light gets through. It repeats in both directions.
 function leafTexture() {
@@ -58,9 +62,33 @@ function leafTexture() {
       }
     })
   }
-  const map = new THREE.CanvasTexture(canvas)
+  const map = new THREE.CanvasTexture(outOfFocus(canvas))
   map.wrapS = map.wrapT = THREE.RepeatWrapping
   return map
+}
+
+// Blurs the leaves. It wraps around, so the repeat does not show.
+function outOfFocus(canvas) {
+  const N = 256, small = document.createElement('canvas')
+  small.width = small.height = N
+  const ctx = small.getContext('2d', { willReadFrequently: true })
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(canvas, 0, 0, N, N)
+  const img = ctx.getImageData(0, 0, N, N)
+  let from = Float32Array.from({ length: N * N }, (_, i) => img.data[i * 4])
+  for (let pass = 0; pass < 6; pass++) {
+    const to = new Float32Array(N * N)
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      for (let d = -SOFT; d <= SOFT; d++) to[y * N + x] += pass % 2 ? from[y * N + (x + d + N) % N] : from[((y + d + N) % N) * N + x]
+      to[y * N + x] /= SOFT * 2 + 1
+    }
+    from = to
+  }
+  // Blurring greys everything, so stretch it back to full dark and full light.
+  const [dark, bright] = from.reduce(([lo, hi], v) => [Math.min(lo, v), Math.max(hi, v)], [255, 0])
+  from.forEach((v, i) => { img.data.fill((v - dark) / (bright - dark) * 255, i * 4, i * 4 + 3) })
+  ctx.putImageData(img, 0, 0)
+  return small
 }
 
 // Moves the wind on. Mostly the air is nearly still, with a breeze every so
@@ -91,7 +119,7 @@ export function dust(scene, { sun, window, beam }) {
     transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
     uniforms: { ...air, ...room, uSun: sun, uWindow: { value: window }, uBeam: { value: beam } },
     vertexShader: /* glsl */`
-      ${leavesGlsl(at => `textureLod( uLeaves, ${at}, 2. ).r`)}
+      ${leavesGlsl(at => `textureLod( uLeaves, ${at}, 0. ).r`)}
       attribute vec4 seed;
       uniform mat4 uBeam; uniform sampler2D uWindow; uniform vec3 uBox;                     // width, middle and height of the view
       uniform float uDrift, uDot;
