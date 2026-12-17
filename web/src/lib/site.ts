@@ -12,13 +12,16 @@ export const SITE = {
   ],
   // Profile URLs (GitHub, LinkedIn...) that tell search engines these
   // accounts are the same person.
-  sameAs: [] as string[],
+  sameAs: ['https://github.com/jcquinlan'],
 }
 
 // schema.org description of James, reused as the author of every post.
 export const PERSON = {
   '@type': 'Person',
   name: SITE.name,
+  alternateName: 'jamescq',
   url: SITE.url,
-  ...(SITE.sameAs.length > 0 && { sameAs: SITE.sameAs }),
+  jobTitle: 'Founding Engineer',
+  worksFor: { '@type': 'Organization', name: 'Trove', url: 'https://thetrove.io' },
+  sameAs: SITE.sameAs,
 }

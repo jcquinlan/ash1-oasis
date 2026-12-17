@@ -11,12 +11,20 @@ import styles from '../styles/HomePage.module.css'
 // Built once, at build time. This page must not read from the API.
 export const prerender = true
 
+// The same hashed files src/fridge/print-textures.js asks for.
+const photos = Object.values(import.meta.glob<string>('../fridge/photos/*', { eager: true, query: '?url', import: 'default' }))
+
 const jsonLd = [
   { '@context': 'https://schema.org', ...PERSON },
-  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: SITE.url, description: SITE.description },
 ]
 ---
 <BaseLayout path="/" jsonLd={jsonLd}>
+  <!-- The fridge needs its photos before it can show. Fetching them now, beside
+       its code, saves waiting for the code to ask. -->
+  <Fragment slot="head">
+    {photos.map(href => <link rel="preload" as="image" href={href} />)}
+  </Fragment>
   <!-- Holds the page back while the fridge loads, and gives up on it after a while. -->
   <script is:inline>
     document.documentElement.dataset.fridge = 'loading'
