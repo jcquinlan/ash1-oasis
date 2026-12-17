@@ -37,6 +37,18 @@ jamescq.com/
 - **Containerization**: Docker + Docker Compose
 - **CI/CD**: GitHub Actions → GHCR → SSH deploy
 
+## The fridge (home page)
+
+The home page is a fridge door drawn with three.js, in `web/src/fridge/`. If it can't be drawn, visitors get the plain page underneath it in `web/src/pages/index.astro`.
+
+- `main.js`: loading, scrolling, dragging, saving the arrangement
+- `layout.js`: what is on the door and where it starts, for desktop and phone
+- `prints.js` and `photos/`: the photos. The pictures there now are drawn placeholders. To hang a real one, save it under the same name. The fridge won't load if a listed photo is missing
+- `refrigerator.js`, `kitchen.js`, `surfaces.js`: the fridge, the room and their painted textures
+- `light.js`: morning sun (light theme) and moonlight (dark theme)
+- `ps2.js`: the PlayStation 2 look
+- `door.js`, `pile.js`, `stacking.js`, `sheet.js`: how things hang, stack, fall and bend
+
 ## Quick Start
 
 ### Prerequisites

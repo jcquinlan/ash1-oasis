@@ -1,8 +1,11 @@
 ---
+// Home is a fridge door you can play with, drawn by src/fridge. Underneath is an
+// ordinary page with the same words, links and form. Visitors get that one if
+// the fridge cannot be drawn.
 import BaseLayout from '../layouts/BaseLayout.astro'
-import Header from '../components/Header.astro'
 import SignupForm from '../components/SignupForm.astro'
 import { SITE, PERSON } from '../lib/site'
+import '../fridge/fridge.css'
 import styles from '../styles/HomePage.module.css'
 
 // Built once, at build time. This page must not read from the API.
@@ -14,12 +17,22 @@ const jsonLd = [
 ]
 ---
 <BaseLayout path="/" jsonLd={jsonLd}>
-  <div class={styles.top}>
-    <Header />
-  </div>
-  <div class={styles.page}>
-    <header class={styles.intro}>
-      <h1 class={styles.name}>jamescq</h1>
+  <!-- Holds the page back while the fridge loads, and gives up on it after a while. -->
+  <script is:inline>
+    document.documentElement.dataset.fridge = 'loading'
+    setTimeout(function() {
+      if (document.documentElement.dataset.fridge === 'loading') delete document.documentElement.dataset.fridge
+    }, 10000)
+  </script>
+  <canvas id="desk" aria-hidden="true"></canvas>
+  <div id="spacer"></div>
+  <main id="stage" class={styles.page}>
+    <div id="corner" class={styles.corner}>
+      <button id="put-back" type="button" hidden>Put everything back</button>
+      <button id="theme-toggle" type="button">Light / dark</button>
+    </div>
+    <h1 class={styles.name}>jamescq</h1>
+    <div id="intro" class={styles.intro}>
       <p class={styles.tagline}>
         software and tinkering and art. founding eng @ <a href="https://thetrove.io">trove</a>
       </p>
@@ -27,15 +40,19 @@ const jsonLd = [
         <a href="/blog">Blog</a>
         {SITE.links.map(link => <a href={link.href}>{link.label} ↗</a>)}
       </nav>
-    </header>
-
-    <!-- Placeholder: swap this div for the real art piece. -->
-    <div class={styles.art}>Art piece placeholder</div>
-
+    </div>
+    <p id="about-fridge">A fridge door covered in photos, letter magnets and knick-knacks you can pick up and play with.</p>
     <SignupForm />
-
-    <footer class={styles.footer}>
-      © jamescq.com
-    </footer>
-  </div>
+  </main>
+  <script>
+    document.querySelector('#theme-toggle')!.addEventListener('click', () => {
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+      document.documentElement.dataset.theme = theme
+      localStorage.setItem('jamescq-theme', theme)
+    })
+    import('../fridge/main.js').catch(error => {
+      console.error('The fridge could not be drawn, so this is the plain page.', error)
+      delete document.documentElement.dataset.fridge
+    })
+  </script>
 </BaseLayout>
