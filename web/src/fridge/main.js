@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { buildPrints } from './print-meshes.js'
+import { blow } from './air.js'
 import { addLights, lit, THEMES } from './light.js'
 import { ps2Screen, smallPhoto } from './ps2.js'
 import { LAYOUTS, THINGS, MAGNETS } from './layout.js'
@@ -8,6 +9,7 @@ import { buildKitchen } from './kitchen.js'
 import { buildKnickknack } from './knickknacks.js'
 import { Door } from './door.js'
 import { landingMark, lay } from './landing.js'
+import { PHONE } from './device.js'
 import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
@@ -35,7 +37,7 @@ const screen = ps2Screen(renderer)
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(30, 1, 10, 600)
 camera.up.set(0, 0, -1)
-const setLights = addLights(scene)
+const { setLights, keepDustAround } = addLights(scene)
 
 // ─── Everything on the door ─────────────────────────────────────────────────
 const photoPaper = material => {
@@ -198,6 +200,7 @@ function lookDown() {
   camera.position.set(lean.x, far, z - far * 0.03)      // eyes a touch above the middle
   camera.lookAt(lean.x * 0.25, 0, z)
   camera.updateMatrixWorld()
+  keepDustAround({ width: view.w / scale * 1.1, height: h / scale * 1.15, z, dot: canvas.height / 2 / Math.tan(camera.fov * Math.PI / 360) })
 }
 
 let kitchen = null, builtFor = ''
@@ -281,18 +284,30 @@ function dress(power = 1) {
   screen.glow(THEMES[theme()].glow)
 }
 
-// ─── Drawing, only while something moves ────────────────────────────────────
+// ─── Drawing ────────────────────────────────────────────────────────────────
+// Every frame while something moves. While only the light and the dust do, about
+// 30 a second, without shadows or physics. After a while alone, not at all.
+const STILL = 30                                    // ms between those
+const ALONE = PHONE ? 45_000 : 180_000              // ms
+let woken = 0, nudged = false
 let stirred = true                                  // anything but the page scrolling has happened
 let unsaved = false, running = false, last = 0, warm = calm.matches ? 1 : 0
 function wake(stir = true) {
   stirred ||= stir
+  nudged = true
+  woken = performance.now()
   if (running) return
   running = true
   last = performance.now()
   requestAnimationFrame(tick)
 }
 function tick(now) {
-  if (screen.keepUp(now - last)) screen.resize(view.w, view.h)
+  const quiet = !stirred && !nudged && lean.x === lean.goal
+  if (quiet && now - last < STILL) return requestAnimationFrame(tick)
+  // A longer gap at rest is the browser holding back a page nobody can see, not a slow device.
+  const gap = now - last, telling = !quiet || (gap > STILL * 2 && gap < 250)
+  if (telling && screen.keepUp(gap)) screen.resize(view.w, view.h)
+  nudged = false
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
   const swaying = leaning(dt)
@@ -305,6 +320,7 @@ function tick(now) {
     door.point(rayAt({ clientX, clientY: clientY - press.lift }))
   }
   const moving = stirred && stir(dt)
+  blow(dt, calm.matches)
   lookDown()
   const words = onScreen(0, 0, freezerZ(layout().text))
   intro.style.top = `${words.y}px`
@@ -313,12 +329,12 @@ function tick(now) {
   placeForm()
   screen.draw(scene, camera, stirred)
   stirred = moving || !!door.held || !!playing
-  if (stirred || swaying) requestAnimationFrame(tick)
-  else {
-    running = false
-    if (unsaved) remember(door.places())
+  if (!stirred && !swaying && unsaved) {
+    remember(door.places())
     unsaved = false
   }
+  running = stirred || swaying || now - woken < ALONE
+  if (running) requestAnimationFrame(tick)
 }
 // Moves everything on by a moment. Returns whether anything is still moving.
 function stir(dt) {
