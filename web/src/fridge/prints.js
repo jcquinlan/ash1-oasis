@@ -8,7 +8,7 @@ const BORDERLESS = { top: 0, side: 0, bottom: 0 }
 
 export const PRINTS = [
   { id: 'ferris',  file: 'ferris.jpg',  kind: 'lustre',  width: 8.8,  border: BORDERED },
-  { id: 'wedding', file: 'wedding.jpg', kind: 'instant', width: 10.8, border: INSTANT },
+  { id: 'wedding', file: 'postcard.jpg', kind: 'lustre',  width: 10.8, border: BORDERLESS },   // a postcard; the id is what saved arrangements know it by
   { id: 'beanie',  file: 'beanie.jpg',  kind: 'glossy',  width: 9.2,  border: BORDERLESS },
   { id: 'flowers', file: 'flowers.jpg', kind: 'lustre',  width: 5.8,  border: { top: 0.3, side: 0.3, bottom: 0.3 } },
   { id: 'two',     file: 'two.jpg',     kind: 'instant', width: 5.4,  border: INSTANT },
