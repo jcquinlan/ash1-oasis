@@ -1,0 +1,400 @@
+import * as THREE from 'three'
+import { buildPrints } from './print-meshes.js'
+import { addLights, lit, THEMES } from './light.js'
+import { ps2Screen, smallPhoto } from './ps2.js'
+import { LAYOUTS, THINGS, MAGNETS } from './layout.js'
+import { buildLetter, buildMagnet } from './models.js'
+import { buildKitchen } from './kitchen.js'
+import { buildKnickknack } from './knickknacks.js'
+import { Door } from './door.js'
+import { landingMark, lay } from './landing.js'
+import { PRINTS } from './prints.js'
+import { magnetOf, toWorld } from './pile.js'
+import { reliefOf } from './stacking.js'
+
+const STORE_KEY = 'fridge-v3'                       // places are measured differently from v2
+const canvas = document.getElementById('desk')
+const stage = document.getElementById('stage')
+const intro = document.getElementById('intro')
+const form = document.getElementById('signup')
+const putBack = document.getElementById('put-back')
+const spacer = document.getElementById('spacer')
+const phone = matchMedia('(max-width: 700px)')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const shape = () => (phone.matches ? 'tall' : 'wide')
+const layout = () => LAYOUTS[shape()]
+const theme = () => document.documentElement.dataset.theme
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' })
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.BasicShadowMap      // ps2.js does its own softening
+const screen = ps2Screen(renderer)
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(30, 1, 10, 600)
+camera.up.set(0, 0, -1)
+const setLights = addLights(scene)
+
+// ─── Everything on the door ─────────────────────────────────────────────────
+const photoPaper = material => {
+  if (material.map) material.map = smallPhoto(material.map, material.normalMap)
+  return lit(material)
+}
+const photos = await buildPrints({ scene, lit: photoPaper, anisotropy: 1 })
+for (const p of photos) {
+  const spec = MAGNETS[p.id], built = buildMagnet(spec, lit)
+  p.magnet = { x: spec.x, z: -p.sheet.height / 2 + spec.down, radius: built.radius, relief: reliefOf(built.mesh) }
+  p.magnetMesh = built.mesh
+  p.parts = [p.mesh, built.mesh]
+  scene.add(built.mesh)
+}
+// The pad, the timer and the plates are lettered in the page's font.
+await Promise.all(['400', '500', '600', '700'].map(w => document.fonts.load(`${w} 16px Inter`))).catch(() => {})
+// Too slow: the visitor has been given the plain page by now, so leave it alone.
+if (document.documentElement.dataset.fridge !== 'loading') throw new Error('The fridge took too long to load')
+
+// The name's letters and the signup pad are sized by the layout, so a phone
+// and a desktop each get their own.
+function buildThings() {
+  const { name, note } = layout()
+  return [{ id: 'note', kind: 'note', ...note }, ...THINGS].map(spec => {
+    const isName = spec.id.startsWith('name-')
+    const built = spec.kind === 'letter'
+      ? buildLetter(isName ? { ...spec, size: name.size } : spec, lit)
+      : buildKnickknack(spec, lit)
+    const object = built.object ?? built.mesh
+    const parts = []
+    object.traverse(o => o.isMesh && parts.push(o))
+    return { id: spec.id, spec, ...built, object, parts, relief: reliefOf(object) }
+  })
+}
+let things = [], door = null
+
+// Whatever is in the hand is drawn last over a cleared depth buffer, so it
+// never appears to cut through the things it is passing in front of.
+const curtain = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }))
+curtain.frustumCulled = false
+curtain.renderOrder = 1
+curtain.visible = false
+curtain.onBeforeRender = r => r.clearDepth()
+scene.add(curtain)
+const landing = landingMark(renderer)
+scene.add(landing.mark)
+function traceLanding(id) {
+  const photo = photos.find(p => p.id === id)
+  if (photo) {
+    const { magnet, sheet, mesh, magnetMesh } = photo
+    landing.trace([
+      { geometry: sheet.geometry, matrix: new THREE.Matrix4(), map: id === 'torn' ? mesh.material[0].map : null },
+      { geometry: magnetMesh.geometry, matrix: new THREE.Matrix4().makeTranslation(magnet.x, 0, magnet.z), pin: true },
+    ], sheet.reach)
+    return
+  }
+  const { object, parts } = thing(id), toThing = new THREE.Matrix4().makeScale(...object.scale).multiply(object.matrixWorld.clone().invert())
+  landing.trace(parts.map(p => ({ geometry: p.geometry, matrix: toThing.clone().multiply(p.matrixWorld) })), door.items.get(id).reach)
+}
+function markHeld(id) {
+  const stuck = id ? door.stickers(door.items.get(id)).map(e => e.id) : []
+  curtain.visible = id !== null
+  for (const t of [...photos, ...things]) for (const part of t.parts)
+    part.renderOrder = (t.id === id ? 2 : stuck.includes(t.id) ? 3 : 0) + (part.userData.late ? 0.5 : 0)
+}
+
+// ─── Arrangement ────────────────────────────────────────────────────────────
+function startingPlaces() {
+  const { places, freezer, name, note } = layout()
+  const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * name.size
+  const total = row.reduce((sum, l) => sum + l.width + gap, -gap)
+  let x = -total / 2
+  const word = row.map((l, n) => {
+    const place = { x: x + l.width / 2, z: freezerZ(name.z) - l.middle + (1.9 + (n % 2 ? 0.25 : -0.2)) * name.size, r: l.spec.r }
+    x += l.width + gap
+    return [l.id, place]
+  })
+  const up = Object.fromEntries(Object.entries(freezer).map(([id, p]) => [id, { ...p, z: freezerZ(p.z) }]))
+  const pad = { x: note.x, z: phone.matches ? note.z : freezerZ(note.z), r: -1.5 }
+  const all = { note: pad, ...up, ...places, ...Object.fromEntries(word) }
+  return Object.fromEntries(Object.entries(all).filter(([id]) => thing(id) || PRINTS.some(p => p.id === id)))
+}
+let saved = {}
+try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { /* unreadable or blocked: start from the default */ }
+function store() { try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)) } catch { /* private window: it just won't be kept */ } }
+function remember(places) {
+  if (places) saved[shape()] = places
+  else delete saved[shape()]
+  putBack.hidden = !places
+  store()
+}
+function arrange() {
+  for (const t of things) scene.remove(t.object)
+  things = buildThings()
+  for (const t of things) scene.add(t.object)
+  door = new Door(photos, things)
+  const start = startingPlaces(), mine = saved[shape()]
+  const complete = mine && Object.keys(start).every(id => mine[id])
+  // Only what this layout has: an older visit may remember things since removed.
+  const kept = complete && Object.fromEntries(Object.entries(mine).filter(([id]) => id in start))
+  door.arrange(kept ?? start)
+  for (const t of [...photos, ...things]) for (const part of t.parts) part.visible = !door.items.get(t.id).away
+  markHeld(null)
+  putBack.hidden = !complete
+  if (import.meta.env.DEV) window.photoDesk = { pile: door, camera, scene, renderer, wake }      // for poking at it
+}
+
+// ─── View ───────────────────────────────────────────────────────────────────
+// The fridge is as wide as the window, less a strip of room either side, and
+// the freezer door is as tall as the window, with a peek of the door below. The
+// page scrolls down the rest. The canvas only ever covers the window: scrolling
+// moves the camera down the fridge.
+const view = {}
+function measure() {
+  const w = stage.clientWidth, h = stage.clientHeight
+  const { across, margin, above, fridge, sideHandles, tallFreezer } = layout()
+  const half = Math.tan(camera.fov * Math.PI / 360), scale = w / across          // pixels per centimetre at the door
+  const tall = tallFreezer ?? Math.max(26, h / scale - above - 2.6)
+  const below = 6.4                                // kick plate and a bit of floor
+  Object.assign(view, {
+    w, h, scale, far: h / scale / 2 / half, width: across - margin * 2,
+    top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above,
+  })
+  spacer.style.height = `${(fridge + below - view.start) * scale}px`
+}
+// Where a place given from the middle of the freezer door is. Things sit a
+// little closer together on a short door.
+const freezerZ = z => view.top / 2 + z * Math.max(0.86, Math.min(1.2, -view.top / 30))
+
+function lookDown() {
+  const { far, start, scale, h } = view
+  const z = start + (Math.max(0, scrollY) + h / 2) / scale
+  camera.position.set(0, far, z - far * 0.03)      // eyes a touch above the middle
+  camera.lookAt(0, 0, z)
+  camera.updateMatrixWorld()
+}
+
+let kitchen = null, builtFor = ''
+function furnish() {
+  const key = [view.width.toFixed(1), view.top.toFixed(1), view.bottom.toFixed(1)].join()
+  if (key === builtFor) return
+  builtFor = key
+  if (kitchen) {
+    scene.remove(kitchen.object)
+    kitchen.dispose()
+  }
+  kitchen = buildKitchen(view, lit)
+  scene.add(kitchen.object)
+}
+// The fridge changed size. Things nobody has touched go back to their places on
+// the new one; an arrangement someone made is only nudged to stay on the door.
+function refit() {
+  if (!saved[shape()]) {
+    door.arrange(startingPlaces())
+    return
+  }
+  const { x: side, top, bottom } = door.area, within = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+  door.arrange(Object.fromEntries(Object.entries(door.places()).map(([id, p]) => [id, { ...p, x: within(p.x, -side, side), z: within(p.z, top + 2, bottom - 2) }])))
+}
+function frame() {
+  measure()
+  const { w, h } = view
+  screen.resize(w, h)
+  canvas.style.cssText += `; top: 0; width: ${w}px; height: ${h}px`
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+  lookDown()
+  furnish()
+  const resized = door.area.width !== undefined && Math.abs(door.area.width - view.width) + Math.abs(door.area.top + 0.5 - view.top - 1) > 0.05
+  door.area = {
+    width: view.width, x: view.width / 2 - (view.sideHandles ? 6.5 : 1), top: view.top + 0.5, bottom: view.bottom - 0.5 }
+  if (resized && !door.held) refit()
+  wake()
+}
+function onScreen(x, y, z) {
+  const v = new THREE.Vector3(x, y, z).project(camera)
+  return { x: (v.x + 1) / 2 * stage.clientWidth, y: (1 - v.y) / 2 * stage.clientHeight }
+}
+
+// ─── The signup form ────────────────────────────────────────────────────────
+// The real fields ride along on top of the pad, see-through until typed in.
+const field = document.getElementById('signup-email'), join = form.querySelector('button')
+function placeForm() {
+  const { width, height, thickness, fields } = thing('note'), it = door.items.get('note')
+  const corner = (x, z) => { const p = toWorld(it, x, z); return onScreen(p.x, it.y + thickness, p.z) }
+  const a = corner(-width / 2, -height / 2), b = corner(width / 2, -height / 2)
+  const cm = Math.hypot(b.x - a.x, b.y - a.y) / width
+  form.style.cssText = `left: ${a.x}px; top: ${a.y}px; rotate: ${Math.atan2(b.y - a.y, b.x - a.x)}rad; --cm: ${cm}px`
+  for (const [el, f] of [[field, fields.input], [join, fields.button]]) {
+    el.style.cssText = `left: ${f.x * cm}px; top: ${f.y * cm}px; width: ${f.w * cm}px; height: ${f.h * cm}px`
+  }
+}
+// What SignupForm.astro says is happening is printed on the pad.
+let status = {}
+const reprint = () => { thing('note').write({ ...status, value: field.value, typing: document.activeElement === field }); wake() }
+form.addEventListener('signup', e => { status = e.detail; reprint() })
+field.addEventListener('focus', () => {
+  door.raise('note')
+  unsaved ||= !!saved[shape()]                     // it is now on top of the pile, which is part of the arrangement
+  reprint()
+  // Tabbing to it has to bring it into view, since it is not really on the page.
+  const y = field.getBoundingClientRect().top
+  if (y < 60 || y > view.h - 120) scrollBy({ top: y - view.h / 2, behavior: calm.matches ? 'auto' : 'smooth' })
+})
+addEventListener('scroll', () => wake(), { passive: true })
+field.addEventListener('blur', reprint)
+
+function dress(power = 1) {
+  setLights(theme(), power)
+  screen.glow(THEMES[theme()].glow)
+}
+
+// ─── Drawing, only while something moves ────────────────────────────────────
+let unsaved = false, running = false, last = 0, warm = calm.matches ? 1 : 0
+function wake() {
+  if (running) return
+  running = true
+  last = performance.now()
+  requestAnimationFrame(tick)
+}
+function tick(now) {
+  const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
+  last = now
+  if (door.held && press) {
+    // Carrying something to the edge of the window scrolls along with it.
+    const { clientX, clientY } = press.at, edge = 80
+    const pull = Math.max(0, clientY - view.h + edge) - Math.max(0, edge - clientY)
+    if (press.far && pull) scrollBy(0, pull * 14 * dt)
+    lookDown()
+    door.point(rayAt({ clientX, clientY }))
+  }
+  let moving = door.step(dt)
+  for (const t of things) {
+    const it = door.items.get(t.id)
+    if (!it.away && t.step?.(dt, it)) moving = true
+  }
+  if (warm < 1) {
+    warm = Math.min(1, warm + dt / 0.9)
+    dress(warm * warm * (3 - 2 * warm))
+    moving = true
+  }
+  for (const { id, mesh, sheet, magnetMesh } of photos) {
+    const it = door.items.get(id)
+    sheet.upload()
+    mesh.position.set(it.x, 0, it.z)
+    mesh.rotation.y = it.r
+    if (!it.away) {
+      const m = magnetOf(it, sheet.y)
+      lay(magnetMesh, { ...m, ...m.rest })
+    }
+  }
+  for (const { id, object } of things) {
+    const it = door.items.get(id)
+    lay(object, it)
+  }
+  lookDown()
+  intro.style.top = `${onScreen(0, 0, freezerZ(layout().text)).y}px`
+  placeForm()
+  // A click is not a move, so the outline waits until the hand has gone somewhere.
+  if (landing.show(door.held && press?.far ? door.landing() : null, dt)) moving = true
+  screen.draw(scene, camera)
+  if (moving || door.held || playing) requestAnimationFrame(tick)
+  else {
+    running = false
+    if (unsaved) remember(door.places())
+    unsaved = false
+  }
+}
+
+// ─── Hands ──────────────────────────────────────────────────────────────────
+const caster = new THREE.Raycaster()
+function rayAt(e) {
+  const c = canvas.getBoundingClientRect()
+  caster.setFromCamera(new THREE.Vector2((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), camera)
+  return caster.ray.clone()
+}
+const thing = id => things.find(t => t.id === id)
+let playing = null                                  // a thing using the finger itself: a pen, a dial
+let press = null                                    // where and when the finger went down
+// Typing and pressing Join belong to the form, unless something is lying over it.
+const usingForm = (e, hit) => hit?.id === 'note' && (e.target === field || e.target === join)
+stage.addEventListener('pointerdown', e => {
+  if (e.button || press || e.target.closest('a, .corner')) return
+  const ray = rayAt(e), hit = door.pick(ray)
+  if (!hit || usingForm(e, hit)) return
+  e.preventDefault()
+  document.activeElement?.blur()
+  stage.setPointerCapture(e.pointerId)
+  press = { hit, at: e, x: e.clientX, y: e.clientY, t: performance.now(), far: false }
+  const t = thing(hit.id)
+  if (t?.hold?.(hit)) playing = t
+  else {
+    door.grab(hit)
+    door.point(ray)
+    markHeld(hit.id)
+    traceLanding(hit.id)
+  }
+  stage.classList.add('holding')
+  wake()
+})
+stage.addEventListener('pointermove', e => {
+  const ray = rayAt(e)
+  if (press) press.at = e
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) press.far = true
+  if (playing) {
+    for (const step of e.getCoalescedEvents?.() ?? [e]) playing.drag(door.pointOn(playing.id, rayAt(step)))
+    wake()
+  } else if (door.held) door.point(ray)
+  else if (e.pointerType === 'mouse') {
+    const hit = door.pick(ray)
+    stage.style.cursor = hit ? 'grab' : ''
+  }
+})
+function letGo() {
+  if (!press) return
+  const { hit, far, t } = press, tapped = !far && performance.now() - t < 350
+  if (playing) playing.letGo()
+  else {
+    door.release()
+    remember(door.places())
+    unsaved = true
+  }
+  playing = press = null
+  if (tapped) {
+    const toy = thing(hit.id)
+    if (toy?.tap) toy.tap(hit)
+    else door.flick(hit.id)
+  }
+  stage.classList.remove('holding')
+  wake()
+}
+stage.addEventListener('pointerup', letGo)
+stage.addEventListener('pointercancel', letGo)
+// On a phone, a finger on something plays with it and a finger on bare door scrolls.
+stage.addEventListener('touchstart', e => {
+  if (e.target.closest('a, .corner')) return
+  const hit = door.pick(rayAt(e.touches[0]))
+  if (press || (hit && !usingForm(e, hit))) e.preventDefault()
+}, { passive: false })
+
+putBack.addEventListener('click', () => {
+  unsaved = false
+  markHeld(null)
+  if (calm.matches) door.arrange(startingPlaces())
+  else door.glideTo(startingPlaces())
+  remember(null)
+  wake()
+})
+// The toggle itself is in pages/index.astro.
+new MutationObserver(() => { dress(); wake() }).observe(document.documentElement, { attributeFilter: ['data-theme'] })
+phone.addEventListener('change', () => { measure(); arrange(); reprint(); frame() })
+// A tap on something lying over the button must not press the button.
+stage.addEventListener('click', e => {
+  if (e.target === join && e.detail && door.pick(rayAt(e))?.id !== 'note') e.preventDefault()
+}, true)
+// A phone can take the graphics away from a page in the background.
+canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
+
+measure()
+arrange()
+dress(warm)
+new ResizeObserver(frame).observe(stage)
+frame()
+document.documentElement.dataset.fridge = 'on'
