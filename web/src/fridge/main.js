@@ -255,6 +255,7 @@ function wake() {
   requestAnimationFrame(tick)
 }
 function tick(now) {
+  if (screen.keepUp(now - last)) screen.resize(view.w, view.h)
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
   if (door.held && press) {

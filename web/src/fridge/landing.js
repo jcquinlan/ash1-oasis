@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 // The outline that shows where the thing in your hand will end up.
 
-const SIZE = 384, MARGIN = 0.9                // mask pixels, and room around the thing in cm
+const SIZE = 1024, MARGIN = 0.9                // mask pixels, and room around the thing in cm
 
 export function landingMark(renderer) {
   const mask = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false })

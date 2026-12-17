@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 
-// Small painted textures, in the spirit of a PlayStation 2 disc: a few pixels
-// per centimetre, with the wear and the shading in the corners painted in.
+// Painted textures, in the spirit of a PlayStation 2 disc, with the wear and the
+// shading in the corners painted in. Sizes are given as the console would have
+// had them, in pixels per centimetre, and DETAIL is how much finer ours are.
+const DETAIL = 3
 
 // The same "random" every time, so the fridge keeps its scratches when the
 // window changes size.
@@ -21,8 +23,8 @@ export function facing(geometry, w, h) {
 
 export function painted(w, h, px, draw, { repeat } = {}) {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(4, Math.round(w * px))
-  canvas.height = Math.max(4, Math.round(h * px))
+  canvas.width = Math.max(4, Math.round(w * px * DETAIL))
+  canvas.height = Math.max(4, Math.round(h * px * DETAIL))
   const ctx = canvas.getContext('2d')
   ctx.scale(canvas.width / w, canvas.height / h)
   draw(ctx, w, h)
