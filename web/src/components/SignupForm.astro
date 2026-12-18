@@ -3,15 +3,13 @@
 import styles from '../styles/HomePage.module.css'
 ---
 <form id="signup" class={styles.signup}>
-  <label for="signup-email" class={styles.signupLabel}>
-    New posts and launches, by email. Rarely.
-  </label>
   <input
     id="signup-email"
     class={styles.signupInput}
     type="email"
     name="email"
     placeholder="you@example.com"
+    aria-label="Email address"
     required
   />
   <!-- Honeypot: hidden from people, so only bots fill it in. The API drops those. -->
@@ -23,7 +21,7 @@ import styles from '../styles/HomePage.module.css'
     autocomplete="off"
     aria-hidden="true"
   />
-  <button class={styles.signupButton} type="submit">Join the list</button>
+  <button class={styles.signupButton} type="submit">Join my mailing list</button>
   <p id="signup-error" class={styles.signupError} role="alert" hidden></p>
 </form>
 <p id="signup-done" class={styles.signupDone} role="status" hidden>
@@ -66,7 +64,7 @@ import styles from '../styles/HomePage.module.css'
       error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
       error.hidden = false
       button.disabled = false
-      button.textContent = 'Join the list'
+      button.textContent = 'Join my mailing list'
       track('signup_failed', { status: failure })
     }
   })
