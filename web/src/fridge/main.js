@@ -348,6 +348,7 @@ function tick(now) {
     door.point(rayAt({ clientX, clientY: clientY - press.lift }))
   }
   if (watch()) stirred = true
+  if (marks.step(dt)) stirred = true
   const moving = stirred && stir(dt)
   blow(dt, calm.matches)
   lookDown()
@@ -551,7 +552,24 @@ stage.addEventListener('click', e => {
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
 
-const marks = crayons({ stage, scene, lit, rayAt, wake, onChange: () => { putBack.hidden = false } })
+const waxRay = new THREE.Raycaster()
+const marks = crayons({
+  stage, scene, lit, rayAt, wake,
+  onChange: () => { putBack.hidden = false },
+  rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),
+  // What a ray hits on the door, and how far its front is from the door there.
+  pick(ray) {
+    // A letter is not the box around it. Wax beside one belongs to what is behind it.
+    waxRay.set(ray.origin, ray.direction)
+    const hit = door.pick(ray, id => waxRay.intersectObject(thing(id).object, true).length === 0), it = hit && door.items.get(hit.id)
+    return hit && { ...hit, top: it.sheet ? Math.max(0, it.sheet.topAt(hit.x, hit.z, it.sheet.y)) : it.y + it.thickness }
+  },
+  surface(id) {
+    const photo = photos.find(p => p.id === id), t = thing(id), it = door.items.get(id)
+    if (photo) return { map: photo.mesh.material[0].map, width: photo.sheet.width, height: photo.sheet.height }
+    return t && { object: t.object, width: it.width, height: it.height, thickness: it.thickness, order: () => t.parts[0].renderOrder }
+  },
+})
 
 measure()
 arrange()
