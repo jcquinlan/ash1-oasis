@@ -230,11 +230,13 @@ jobs:
             # Web: up and able to reach the API
             curl -sf http://localhost:8081/healthz > /dev/null
             # Home and blog are real HTML, not an empty shell
-            curl -sf http://localhost:8081/ | grep -q 'application/ld+json'
-            curl -sf http://localhost:8081/blog | grep -q '<h1'
+            # Not `grep -q`: it stops reading at the first match, curl then fails
+            # to write the rest, and pipefail fails a deploy that was fine.
+            curl -sf http://localhost:8081/ | grep 'application/ld+json' > /dev/null
+            curl -sf http://localhost:8081/blog | grep '<h1' > /dev/null
             # Feeds for search engines and readers
-            curl -sf http://localhost:8081/sitemap.xml | grep -q '<urlset'
-            curl -sf http://localhost:8081/rss.xml | grep -q '<rss'
+            curl -sf http://localhost:8081/sitemap.xml | grep '<urlset' > /dev/null
+            curl -sf http://localhost:8081/rss.xml | grep '<rss' > /dev/null
             # Unknown URLs are real 404s
             test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/definitely-not-a-page)" = 404
             echo "✓ Web frontend is up"
