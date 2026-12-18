@@ -85,35 +85,86 @@ function crayonInHand(lit) {
 }
 
 // ─── What gets drawn on ─────────────────────────────────────────────────────
-// Wax skips over the tooth of whatever it is dragged across.
-function grain() {
-  const c = document.createElement('canvas'), roll = dice(3)
-  c.width = c.height = 48
-  const ctx = c.getContext('2d')
-  for (let i = 0; i < 520; i++) { ctx.fillStyle = `rgba(0, 0, 0, ${0.25 + roll() * 0.6})`; ctx.fillRect(roll() * 48, roll() * 48, 1 + roll() * 1.6, 1 + roll() * 1.6) }
+// Wax goes on differently depending on what it is dragged across.
+//   cover: how much of the line is wax and how much is skipped.
+//   fleck: the size of the skips, in cm.   bald: how often it misses a whole patch.
+//   wide:  how the line's width compares with the crayon's.
+//   sway:  how much the width wanders along the line.
+const FEEL = {
+  enamel:  { cover: 0.66, fleck: 0.07, bald: 0.1,  wide: 1,    sway: 0.14 },      // the door: hard and smooth, so the wax skips
+  gloss:   { cover: 0.5,  fleck: 0.05, bald: 0.22, wide: 0.86, sway: 0.2 },       // a coated photo: slick, so it slides and goes on thin
+  paper:   { cover: 0.84, fleck: 0.1,  bald: 0.03, wide: 1.12, sway: 0.1 },       // uncoated paper: toothy, so it goes on thick
+  plastic: { cover: 0.58, fleck: 0.04, bald: 0.15, wide: 0.94, sway: 0.16 },      // a magnet
+}
+const TILE = 128, GRAIN = 22                  // a patch of wax: pixels across, and pixels per cm
+
+// A patch of one crayon's wax as it lies on one kind of surface: flecks of
+// slightly uneven colour, with the places it skipped left clear.
+const patches = new Map()
+function patch(color, feel) {
+  const key = color + feel
+  if (patches.has(key)) return patches.get(key)
+  const { cover, fleck, bald } = FEEL[feel], c = document.createElement('canvas'), roll = dice(key.length * 7 + key.charCodeAt(1) + key.charCodeAt(key.length - 1))
+  c.width = c.height = TILE
+  const ctx = c.getContext('2d'), size = fleck * GRAIN
+  ctx.fillStyle = color; ctx.fillRect(0, 0, TILE, TILE)
+  // Where it was pressed harder or went over twice it is darker, and where it only glanced it is paler.
+  for (let i = 0; i < 260; i++) {
+    const dark = roll() < 0.5
+    ctx.fillStyle = dark ? `rgba(0, 0, 0, ${0.05 + roll() * 0.13})` : `rgba(255, 255, 255, ${0.05 + roll() * 0.16})`
+    ctx.fillRect(roll() * TILE, roll() * TILE, 2 + roll() * 9, 1 + roll() * 3)
+  }
+  ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'
+  const skips = (1 - cover) * TILE * TILE / (size * size) * 1.5
+  for (let i = 0; i < skips; i++) ctx.fillRect(roll() * TILE, roll() * TILE, size * (0.5 + roll()), size * (0.5 + roll()))
+  for (let i = 0; i < bald * 60; i++) {                            // and the odd patch it missed altogether
+    ctx.beginPath(); ctx.ellipse(roll() * TILE, roll() * TILE, 2 + roll() * 5, 1 + roll() * 2.5, roll() * 3, 0, 7); ctx.fill()
+  }
+  patches.set(key, c)
   return c
 }
-const GRAIN = grain()
 
-// A see-through sheet of wax, w by h cm. Lines are given in cm from its middle,
-// as x, z, x, z…
-function ink(w, h, px) {
+// A crayon is not round where it meets the door. It is worn to a slant, so a
+// line is wider one way than the other, and the hand never presses evenly.
+// Both come from where the line is, so a drawing looks the same when redrawn.
+const SLANT = 0.6                              // the direction the worn face lies along, radians
+function widthAt(x, z, heading, sway) {
+  const worn = 0.8 + 0.34 * Math.abs(Math.sin(heading - SLANT))
+  const press = Math.sin(x * 1.9 + z * 1.3) * 0.6 + Math.sin(x * 5.3 - z * 4.1) * 0.4
+  return THICK * worn * (1 + sway * press)
+}
+
+// A see-through sheet of wax, w by h cm, on a surface with that feel. Lines are
+// given in cm from its middle, as x, z, x, z…
+function ink(w, h, px, feel) {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(2, Math.round(w * px))
   canvas.height = Math.max(2, Math.round(h * px))
-  const ctx = canvas.getContext('2d'), skips = ctx.createPattern(GRAIN, 'repeat')
-  skips.setTransform(new DOMMatrix().scale(px / 22))
+  const ctx = canvas.getContext('2d'), { wide, sway } = FEEL[feel], waxes = new Map()
+  const wax = color => {
+    if (!waxes.has(color)) {
+      const made = ctx.createPattern(patch(color, feel), 'repeat')
+      made.setTransform(new DOMMatrix().scale(px / GRAIN))
+      waxes.set(color, made)
+    }
+    return waxes.get(color)
+  }
   const at = (x, z) => [(x + w / 2) * px, (z + h / 2) * px]
+  ctx.lineCap = 'round'
   return {
     canvas,
+    // One stroke at a time, so a line comes out the same drawn bit by bit or all at once.
     line(color, points) {
-      ctx.lineWidth = THICK * px; ctx.lineCap = ctx.lineJoin = 'round'
-      ctx.beginPath()
-      ctx.moveTo(...at(points[0], points[1]))
-      for (let i = 2; i < points.length; i += 2) ctx.lineTo(...at(points[i], points[i + 1]))
-      if (points.length === 2) ctx.lineTo(...at(points[0] + 0.01, points[1]))
-      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = color; ctx.globalAlpha = 0.92; ctx.stroke()
-      ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = skips; ctx.globalAlpha = 1; ctx.stroke()
+      ctx.strokeStyle = wax(color)
+      const stroke = (x0, z0, x1, z1, heading) => {
+        ctx.lineWidth = widthAt((x0 + x1) / 2, (z0 + z1) / 2, heading, sway) * wide * px
+        ctx.beginPath(); ctx.moveTo(...at(x0, z0)); ctx.lineTo(...at(x1, z1)); ctx.stroke()
+      }
+      if (points.length === 2) stroke(points[0], points[1], points[0] + 0.01, points[1], SLANT)
+      for (let i = 2; i < points.length; i += 2) {
+        const x0 = points[i - 2], z0 = points[i - 1], x1 = points[i], z1 = points[i + 1]
+        stroke(x0, z0, x1, z1, Math.atan2(z1 - z0, x1 - x0))
+      }
     },
     wipe() { ctx.clearRect(0, 0, canvas.width, canvas.height) },
   }
@@ -138,7 +189,7 @@ function film(lit, wax, w, h) {
 // the ray from the eye to a place on the door. pick(ray): what on the door it
 // hits, as { id, x, z, top }. surface(id): what that is, as { map, width, height }
 // for a print, or { object, width, height, thickness, order() } for anything
-// else. press(id, x, z): the tip is pushing on that thing there, or on nothing
+// else, each with the feel of it: gloss, paper or plastic. press(id, x, z): the tip is pushing on that thing there, or on nothing
 // with no id. wake(): draw a frame. onChange(): something was drawn.
 export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, press, wake, onChange }) {
   const box = crayonBox(lit), caster = new THREE.Raycaster(), { crayon, wax } = crayonInHand(lit)
@@ -169,11 +220,11 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
         before.getContext('2d').drawImage(picture, 0, 0)
         pictures.set(id, before)
       }
-      const layer = ink(s.width, s.height, px), ctx = picture.getContext('2d')
+      const layer = ink(s.width, s.height, px, s.feel), ctx = picture.getContext('2d')
       const show = () => { ctx.drawImage(pictures.get(id), 0, 0); ctx.drawImage(layer.canvas, 0, 0); s.map.needsUpdate = true }
       made = { line(color, points) { layer.line(color, points); show() }, wipe() { layer.wipe(); show() } }
     } else {
-      const w = s.width + 0.5, h = s.height + 0.5, layer = ink(w, h, 40), f = film(lit, layer, w, h), grown = s.object.scale.x
+      const w = s.width + 0.5, h = s.height + 0.5, layer = ink(w, h, 40, s.feel), f = film(lit, layer, w, h), grown = s.object.scale.x
       f.mesh.scale.setScalar(1 / grown)                           // a letter is a scaled model, and the film is in real cm
       f.mesh.position.y = (s.thickness + 0.02) / grown
       f.material.color.setScalar(bright)
@@ -347,7 +398,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       putDown()
       if (door) { scene.remove(door.film.mesh); door.film.dispose() }
       which = layout
-      const tall = bottom - top, middle = (top + bottom) / 2, layer = ink(across, tall, 22), f = film(lit, layer, across, tall)
+      const tall = bottom - top, middle = (top + bottom) / 2, layer = ink(across, tall, 22, 'enamel'), f = film(lit, layer, across, tall)
       f.mesh.position.set(0, 0.02, middle)
       f.mesh.renderOrder = 0.5                    // after the door and what is on it, which then hide it where they should
       f.material.color.setScalar(bright)
