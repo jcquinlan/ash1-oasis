@@ -91,7 +91,7 @@ export class Door extends Pile {
     super.drape()
   }
 
-  pick(ray) {
+  pick(ray, missed = () => false) {
     const at = level => {
       const t = (level - ray.origin.y) / ray.direction.y
       return [ray.origin.x + ray.direction.x * t, ray.origin.z + ray.direction.z * t]
@@ -100,7 +100,7 @@ export class Door extends Pile {
       const it = this.items.get(id)
       if (!it.sheet) {
         const p = toLocal(it, ...at(it.y + it.thickness))
-        if (Math.abs(p.x) < it.width / 2 + 0.2 && Math.abs(p.z) < it.height / 2 + 0.2) return { id, ...p }
+        if (Math.abs(p.x) < it.width / 2 + 0.2 && Math.abs(p.z) < it.height / 2 + 0.2 && !missed(id)) return { id, ...p }
         continue
       }
       const { sheet } = it

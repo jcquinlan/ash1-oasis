@@ -53,8 +53,8 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 [data-fridge][data-theme="dark"] #signup-email:focus { color: #0d0b10; caret-color: #0d0b10; }
 [data-fridge] #signup-email::placeholder { color: transparent; }
 
-/* A crayon is in the hand. crayons.js sets --crayon and builds the bar. */
-[data-fridge] #stage.crayon, [data-fridge] #stage.crayon * { cursor: var(--crayon) !important; }
+/* A crayon is in the hand. crayons.js builds the bar. */
+[data-fridge] #stage.crayon, [data-fridge] #stage.crayon * { cursor: none !important; }       /* the crayon in the scene is the cursor */
 [data-fridge] #stage.crayon { touch-action: none; }
 [data-fridge] #stage.by-crayons { cursor: pointer !important; }
 #stage.crayon #fridge-hint { display: none; }
