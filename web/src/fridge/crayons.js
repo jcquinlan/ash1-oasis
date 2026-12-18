@@ -6,13 +6,16 @@ import { dice, facing, painted } from './surfaces.js'
 // A box of crayons on the kitchen floor. Click it to take one. It floats at the
 // cursor and touches down to draw, on the door or on whatever is on the door.
 // A line belongs to the thing it was drawn on, and moves with it. Right-click,
-// Esc or Done puts the crayon down. On a phone one finger draws and two scroll.
+// Esc or Done puts the crayon down. On a phone a swipe still scrolls the page:
+// a finger draws once it has rested a moment or set off sideways, the same way
+// it picks things up off the door.
 // The drawing is kept between visits, until everything is put back.
 
 const CRAYONS = [['red', '#c8452f'], ['orange', '#e0812a'], ['yellow', '#e9b82c'], ['green', '#3f7a4c'], ['blue', '#2f6fa8'], ['purple', '#8a5a9e']]
 const STORE_KEY = 'fridge-crayon'
 const THICK = 0.42                            // of a line, cm
 const MOST = 40000                            // numbers kept. Older lines go first
+const HOLD = 190                              // ms a finger rests before it is taken to be drawing
 const HOVER = 1.5                             // how far off the surface the tip waits, cm
 const DRAG = 15                               // how quickly the tip catches up with the hand while drawing. Lower drags more
 const LONG = 6.2                              // the crayon, cm
@@ -281,7 +284,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     b.addEventListener('click', () => take(n))
     return b
   })
-  const tipText = Object.assign(document.createElement('span'), { textContent: matchMedia('(pointer: coarse)').matches ? 'Two fingers to scroll' : 'Right-click to put it down' })
+  const tipText = Object.assign(document.createElement('span'), { textContent: matchMedia('(pointer: coarse)').matches ? 'Hold, then draw. Swipe to scroll.' : 'Right-click to put it down' })
   const done = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Done', className: 'done' })
   done.addEventListener('click', putDown)
   bar.append(...swatches, tipText, done)
@@ -296,6 +299,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     wake()
   }
   function putDown() {
+    settle()
     down = null
     finish()
     held = null
@@ -356,6 +360,21 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     line.light.push(l)
   }
 
+  // A finger that has touched down and not yet shown whether it is drawing or scrolling.
+  let unsure = null
+  const settle = () => { clearTimeout(unsure?.timer); unsure = null }
+  // The crayon comes down where that pointer is, and draws from there.
+  function begin(e) {
+    settle()
+    down = e.pointerId
+    light = since = 0
+    reach(e)
+    if (e.pointerType !== 'mouse') Object.assign(tip, hand)     // a finger arrives from nowhere
+    crayon.visible = true
+    try { stage.setPointerCapture(e.pointerId) } catch { /* it has already lifted */ }
+    wake()
+  }
+
   // These run before the fridge's own, and keep the pointer from it while a
   // crayon is out. Links and buttons still work.
   const mine = e => !e.target.closest('a, button')
@@ -370,13 +389,11 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     else {
       fingers.set(e.pointerId, e.clientY)
       if (fingers.size === 1) {
-        down = e.pointerId
-        light = since = 0
-        reach(e)
-        if (e.pointerType !== 'mouse') Object.assign(tip, hand)   // a finger arrives from nowhere
-        crayon.visible = true
-        stage.setPointerCapture(e.pointerId)
+        // A finger may be about to scroll the page, so it waits to see. A mouse just draws.
+        if (e.pointerType === 'touch') unsure = { at: e, from: e, timer: setTimeout(() => begin(unsure.at), HOLD) }
+        else begin(e)
       } else {                                                     // a second finger: they want to scroll
+        settle()
         const dot = line && line.points.length <= 6
         if (dot) line = null                                       // and the first only left a dot on its way down
         down = null
@@ -391,6 +408,16 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
   }, true)
   stage.addEventListener('pointermove', e => {
     if (held === null) return
+    if (unsure?.at.pointerId === e.pointerId) {
+      const dx = Math.abs(e.clientX - unsure.from.clientX), dy = Math.abs(e.clientY - unsure.from.clientY)
+      unsure.at = e
+      if (dx > 9 && dx > dy * 1.3) {                               // off sideways: that is a line, from where it started
+        const { from } = unsure
+        begin(from)
+        reach(e)
+      }
+      return
+    }
     if (fingers.size > 1 && fingers.has(e.pointerId)) {
       scrollBy(0, (fingers.get(e.pointerId) - e.clientY) / fingers.size)
       fingers.set(e.pointerId, e.clientY)
@@ -403,6 +430,10 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
   for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, e => {
     if (held === null) return
     fingers.delete(e.pointerId)
+    if (unsure?.at.pointerId === e.pointerId) {
+      if (end === 'pointerup') begin(unsure.from)                  // a tap: a dot
+      else settle()                                                // the page scrolled away with it
+    }
     if (down !== e.pointerId) return
     down = null
     tip.x = hand.x; tip.z = hand.z                 // the tip was still catching up. A quick tap or flick leaves its mark too
@@ -411,6 +442,8 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     if (e.pointerType !== 'mouse') crayon.visible = false
     wake()
   }, true)
+  // Once it is drawing, a finger must not also drag the page.
+  stage.addEventListener('touchmove', e => { if (down !== null && e.cancelable) e.preventDefault() }, { passive: false })
   stage.addEventListener('contextmenu', e => {
     if (held === null) return
     e.preventDefault()

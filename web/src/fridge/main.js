@@ -569,6 +569,17 @@ const upTop = onTop({
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
+// One switch for every sound the page makes, kept between visits.
+const soundToggle = document.getElementById('sound-toggle')
+function setSound(on) {
+  sound.mute(!on)
+  soundToggle.setAttribute('aria-pressed', on)
+  soundToggle.textContent = on ? 'Sound on' : 'Sound off'
+  try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
+}
+soundToggle.addEventListener('click', () => setSound(soundToggle.getAttribute('aria-pressed') !== 'true'))
+try { if (localStorage.getItem('fridge-sound') === 'off') setSound(false) } catch { /* blocked: sound stays on */ }
+
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
 const waxRay = new THREE.Raycaster()
 const marks = crayons({

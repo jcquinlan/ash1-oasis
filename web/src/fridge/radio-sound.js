@@ -9,7 +9,7 @@ const TRACKS = Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager
 const LOUDEST = 0.5                           // with the knob all the way up. Still a radio across a room
 export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
-let made = null, loud = VOLUME, close = 1
+let made = null, loud = VOLUME, close = 1, muted = false
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
 const level = () => LOUDEST * loud ** 1.5 * (0.4 + 0.6 * close)
 
@@ -47,9 +47,12 @@ function make() {
   drive.connect(scope)
   drive.connect(volume)
   drive.connect(room).connect(wet).connect(volume)
-  volume.connect(audio.destination)
+  // Everything goes out through here, so one switch silences the lot.
+  const out = audio.createGain()
+  out.gain.value = muted ? 0 : 1
+  volume.connect(out).connect(audio.destination)
   return {
-    audio, player, volume, scope, hiss, speaker: low,
+    audio, player, volume, scope, hiss, out, speaker: low,
     retune(by) { station += by; cue() },
   }
 }
@@ -57,13 +60,13 @@ const radio = () => (made ??= make())
 
 // A burst of noise through a filter, dying away: the stuff every click here is made of.
 function tick({ pitch, sharp = 1, lasts, loud: gain, into, after = 0 }) {
-  const { audio, hiss } = radio(), at = audio.currentTime + after
+  const { audio, hiss, out } = radio(), at = audio.currentTime + after
   const noise = audio.createBufferSource(), tone = audio.createBiquadFilter(), fade = audio.createGain()
   noise.buffer = hiss
   tone.type = 'bandpass'; tone.frequency.value = pitch; tone.Q.value = sharp
   fade.gain.setValueAtTime(gain, at)
   fade.gain.exponentialRampToValueAtTime(0.0001, at + lasts)
-  noise.connect(tone).connect(fade).connect(into ?? audio.destination)
+  noise.connect(tone).connect(fade).connect(into ?? out)
   noise.start(at, Math.random() * 0.3, lasts + 0.02)
 }
 
@@ -85,6 +88,11 @@ export function clunk(on) {
 export function click(firm) {
   radio().audio.resume()
   tick({ pitch: 3400, sharp: 2, lasts: 0.012, loud: 0.02 + 0.03 * firm })
+}
+// Silences everything here, or lets it be heard again. The radio carries on playing to itself.
+export function mute(to) {
+  muted = to
+  if (made) made.out.gain.setTargetAtTime(to ? 0 : 1, made.audio.currentTime, 0.02)
 }
 // The volume knob, 0 to 1.
 export function volume(to) {

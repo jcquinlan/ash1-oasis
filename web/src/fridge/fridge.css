@@ -2,7 +2,7 @@
    attribute none of this applies, and the plain page in HomePage.module.css
    shows instead. */
 
-#desk, #spacer, #about-fridge, #fridge-loading, #radio-switch { display: none; }
+#desk, #spacer, #about-fridge, #fridge-loading, #radio-switch, #sound-toggle { display: none; }
 
 html[data-fridge] { background: #d9c39a; }
 html[data-fridge][data-theme="dark"] { background: #2b3547; }
@@ -50,6 +50,7 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 [data-fridge] #corner { position: absolute; right: 1.25rem; top: 1rem; z-index: 1; display: flex; gap: 0.5rem; }
 [data-fridge] #corner button { font-size: 0.8125rem; line-height: 1.2; padding: 0.25rem 0.625rem; border-radius: 4px; color: #f6e9cf; background: rgba(46, 28, 14, 0.72); }
 [data-fridge] #corner button[hidden] { display: none; }
+[data-fridge] #sound-toggle { display: block; }      /* only the fridge makes any sound */
 
 [data-fridge] #intro {
   position: absolute; left: 50%; translate: -50% 0; width: max-content; max-width: 100%; padding: 0 1rem;
@@ -82,7 +83,6 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 
 /* A crayon is in the hand. crayons.js builds the bar. */
 [data-fridge] #stage.crayon, [data-fridge] #stage.crayon * { cursor: none !important; }       /* the crayon in the scene is the cursor */
-[data-fridge] #stage.crayon { touch-action: none; }
 [data-fridge] #stage.by-crayons { cursor: pointer !important; }
 #stage.crayon #fridge-hint { display: none; }
 #crayon-bar {
@@ -100,7 +100,9 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
   #crayon-bar { gap: 0.375rem; }
   #crayon-bar button:not(.done) { width: 2.25rem; height: 2.25rem; }
   #crayon-bar .done { padding: 0.6875rem 1rem; }
-  #crayon-bar span { display: none; }
+  /* How to draw goes on a line of its own, over the crayons. */
+  #crayon-bar { flex-wrap: wrap; justify-content: center; border-radius: 1.25rem; }
+  #crayon-bar span { order: -1; width: 100%; padding: 0.125rem 0 0.25rem; text-align: center; }
 }
 
 /* Shown until the first thing is picked up. */
