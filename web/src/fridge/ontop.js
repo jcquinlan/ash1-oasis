@@ -108,17 +108,17 @@ function radio(lit) {
 
 // An enamel mug, the camping kind, full.
 function mug(lit) {
-  const group = new THREE.Group(), R = 1.5, TALL = 3.3
+  const group = new THREE.Group(), R = 1.95, TALL = 4.3
   const enamel = lit(new THREE.MeshPhysicalMaterial({ color: '#e9e2cf', clearcoat: 0.7, clearcoatRoughness: 0.22 }))
   const rim = lit(new THREE.MeshStandardMaterial({ color: '#2f4f7a' })), coffee = lit(new THREE.MeshStandardMaterial({ color: '#2a170d' }))
   const side = [[0, 0], [R * 0.9, 0], [R, 0.3], [R, TALL]].map(p => new THREE.Vector2(...p))
   group.add(solid(new THREE.LatheGeometry(side, 14).rotateX(UPRIGHT), enamel))
-  const lip = solid(new THREE.TorusGeometry(R, 0.13, 5, 14), rim)
+  const lip = solid(new THREE.TorusGeometry(R, 0.16, 5, 14), rim)
   lip.position.z = -TALL
   const full = solid(new THREE.CircleGeometry(R - 0.08, 14), coffee)
   full.position.z = -TALL + 0.35
   full.rotation.x = Math.PI                                    // facing up
-  const handle = solid(new THREE.TorusGeometry(0.82, 0.2, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
+  const handle = solid(new THREE.TorusGeometry(1.07, 0.26, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
   handle.position.set(R - 0.1, 0, -TALL / 2)
   group.add(lip, full, handle)
   return { group, top: TALL }
@@ -146,7 +146,7 @@ function steam() {
         gl_FragColor = vec4( uTint, min( a, 1. ) * uThick );
       }`,
   })
-  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(4, 7).rotateX(-Math.PI / 2), material)
+  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), material)
   wisps.renderOrder = 5
   return { wisps, uniforms }
 }
@@ -162,7 +162,7 @@ const TURN = 0.022                            // radians a knob turns for each p
 export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5 }) {
   const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
   const caster = new THREE.Raycaster()
-  wisps.position.set(0, 0.2, -cup.top - 3.5)
+  wisps.position.set(0, 0.2, -cup.top - 4)
   const steaming = new THREE.Group()               // the steam rises from the mug, but does not turn with it
   steaming.add(wisps)
   scene.add(set.group, cup.group, steaming)

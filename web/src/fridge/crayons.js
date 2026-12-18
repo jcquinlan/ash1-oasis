@@ -208,9 +208,10 @@ function film(lit, wax, w, h) {
 // the ray from the eye to a place on the door. pick(ray): what on the door it
 // hits, as { id, x, z, top }. surface(id): what that is, as { map, width, height }
 // for a print, or { object, width, height, thickness, order() } for anything
-// else, each with the feel of it: gloss, paper or plastic. press(id, x, z): the tip is pushing on that thing there, or on nothing
+// else, each with the feel of it: gloss, paper or plastic. onDoor(x, z): whether
+// that place is on the fridge's doors, which is as far as a crayon will mark. press(id, x, z): the tip is pushing on that thing there, or on nothing
 // with no id. wake(): draw a frame. onChange(): something was drawn.
-export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, press, wake, onChange }) {
+export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, onDoor, press, wake, onChange }) {
   const box = crayonBox(lit), caster = new THREE.Raycaster(), { crayon, wax } = crayonInHand(lit)
   scene.add(box, crayon)
   let kept = {}
@@ -329,6 +330,11 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
     since += dt
     const hit = pick(rayThrough(tip.x, tip.z))
     const on = hit?.id, x = +(hit ? hit.x : tip.x).toFixed(2), z = +(hit ? hit.z : tip.z).toFixed(2)
+    if (!hit && !onDoor(x, z)) {                                 // off the fridge: there is nothing there to draw on
+      press()
+      finish()
+      return
+    }
     press(on, x, z)
     if (line && line.on !== on) finish()                          // it has run off one thing and onto another
     const sheet = waxOn(on)
@@ -433,7 +439,18 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       scene.add(f.mesh)
       door = {
         film: f,
-        line(color, points, light) { layer.line(color, points.map((v, i) => (i % 2 ? v - middle : v)), light); f.map.needsUpdate = true },
+        // Only the stretches of a line that are on the doors. A drawing kept from before may run off them.
+        line(color, points, light) {
+          let run = [], runLight = []
+          const draw = () => { if (run.length) layer.line(color, run, runLight); run = []; runLight = [] }
+          for (let i = 0; i < points.length; i += 2) {
+            if (!onDoor(points[i], points[i + 1])) { draw(); continue }
+            run.push(points[i], points[i + 1] - middle)
+            runLight.push(run.length > 2 ? light?.[i / 2] ?? 0 : 0)
+          }
+          draw()
+          f.map.needsUpdate = true
+        },
         wipe() { layer.wipe(); f.map.needsUpdate = true },
       }
       repaint()
@@ -447,7 +464,8 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       const follow = 1 - Math.exp(-dt * (down === null ? 38 : DRAG))
       tip.x += (hand.x - tip.x) * follow
       tip.z += (hand.z - tip.z) * follow
-      const under = pick(rayThrough(tip.x, tip.z))?.top ?? 0, rest = under + (down === null ? HOVER : 0.04)
+      const below = pick(rayThrough(tip.x, tip.z)), under = below?.top ?? 0
+      const rest = under + (down === null || !(below || onDoor(tip.x, tip.z)) ? HOVER : 0.04)      // it only comes down on the fridge
       tip.y += (rest - tip.y) * (1 - Math.exp(-dt * (down === null ? 30 : 60)))
       if (down !== null && tip.y - rest < 0.5) mark(dt)
       // The hand leads and the tip follows, so the crayon leans into the stroke.
