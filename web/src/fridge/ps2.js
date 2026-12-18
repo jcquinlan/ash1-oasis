@@ -55,6 +55,8 @@ export function ps2({ sun, window, stove, themes }) {
   // Any material in, the console's version of it out.
   function lit(src) {
     const metal = src.metalness > 0.2, shiny = !metal && src.clearcoat > 0.3, clear = src.blending === THREE.CustomBlending
+    // Coated card, like a postcard: a band of glare lies across it and slides as the eye moves.
+    const coated = !!src.map && src.clearcoatRoughness < 0.15
     const m = new THREE.MeshLambertMaterial({
       color: src.color, map: src.map, side: src.side, shadowSide: src.shadowSide, alphaTest: src.alphaTest, opacity: src.opacity, depthWrite: src.depthWrite,
       blending: src.blending, blendSrc: src.blendSrc, blendDst: src.blendDst,
@@ -69,6 +71,7 @@ export function ps2({ sun, window, stove, themes }) {
           vLight = vec3( max( dot( N, normalize( uSunAt - P ) ), 0. ), .62 + .38 * dot( N, vec3( -.34, .83, -.44 ) ),
             max( dot( N, normalize( toStove ) ) * .8 + .2, 0. ) * 4.5 * pow( 300. / ( 300. + dot( toStove, toStove ) ), 2. ) );
           vBall = reflect( normalize( P - cameraPosition ), N ).xz * .5 + .5;
+          ${coated ? 'vBall.x = dot( P.xz, vec2( .42, .5 ) ) - ( cameraPosition.x - P.x ) * .22 + ( cameraPosition.z - P.z ) * .12 + ( N.x + N.z ) * 9.;' : ''}
           ${metal ? 'vBall = ( N.xz * .9 + ( vBall * 2. - 1. ) * .2 ) * .5 + .5; vBall.y += P.z * .035;      // square metal: each side its own tone, sliding along its length' : ''}`)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', /* glsl */`#include <shadowmap_pars_fragment>
@@ -103,11 +106,12 @@ export function ps2({ sun, window, stove, themes }) {
           ${metal ? 'total = mix( total, diffuseColor.rgb * texture2D( uChrome, vBall ).rgb * ( light * .55 + .5 * uShine ), .8 );' : ''}
           ${shiny ? `vec3 shine = texture2D( uGloss, vBall ).rgb * uShine * mix( .5, 1., sunny );
             total = ${clear ? 'vec3( 1. )' : `total + shine * ${src.map ? '.12' : '.6'}`};` : ''}
+          ${coated ? 'float glare = pow( .5 + .5 * sin( vBall.x ), 5. ); total += uShine * vec3( 1., .95, .86 ) * glare * mix( .1, .27, sunny );' : ''}
           ${shiny && clear ? 'diffuseColor.a = max( diffuseColor.a * .3, shine.r * shine.r * .8 );' : ''}`)
         .replace('#include <lights_fragment_maps>', '')
         .replace('#include <lights_fragment_end>', 'reflectedLight.directDiffuse = total;')
     }
-    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map}`
+    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map} ${coated}`
     src.dispose()
     return m
   }

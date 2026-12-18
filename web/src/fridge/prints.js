@@ -6,8 +6,8 @@ const BORDERED = { top: 0.4, side: 0.4, bottom: 0.4 }
 const BORDERLESS = { top: 0, side: 0, bottom: 0 }
 
 export const PRINTS = [
-  { id: 'ferris',  file: 'postcard-richmond.jpg', kind: 'lustre', width: 10.4, border: BORDERED },   // a postcard, as below
-  { id: 'wedding', file: 'postcard.jpg', kind: 'lustre',  width: 10.8, border: BORDERLESS },   // a postcard; the id is what saved arrangements know it by
+  { id: 'ferris',  file: 'postcard-richmond.jpg', kind: 'postcard', width: 10.4, border: BORDERED },   // a postcard, as below
+  { id: 'wedding', file: 'postcard.jpg', kind: 'postcard', width: 10.8, border: BORDERLESS },   // a postcard; the id is what saved arrangements know it by
   { id: 'beanie',  file: 'drawing.jpg', kind: 'lustre', width: 10.6, border: BORDERLESS },          // a child's painting, on the same terms
   { id: 'laugh',   file: 'laugh.jpg',   kind: 'glossy',  width: 9.6,  border: BORDERLESS },
 ]
