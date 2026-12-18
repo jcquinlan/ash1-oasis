@@ -14,7 +14,7 @@ import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
 
-const STORE_KEY = 'fridge-v3'                       // places are measured differently from v2
+const STORE_KEY = 'fridge-v4'                       // the doors are shorter than in v3, so its places would be off them
 const canvas = document.getElementById('desk')
 const stage = document.getElementById('stage')
 const intro = document.getElementById('intro')
@@ -57,14 +57,13 @@ await Promise.all(['400', '500', '600', '700'].map(w => document.fonts.load(`${w
 // Too slow: the visitor has been given the plain page by now, so leave it alone.
 if (document.documentElement.dataset.fridge !== 'loading') throw new Error('The fridge took too long to load')
 
-// The name's letters and the signup pad are sized by the layout, so a phone
+// The letter magnets and the signup pad are sized by the layout, so a phone
 // and a desktop each get their own.
 function buildThings() {
-  const { name, note } = layout()
+  const { letters, note } = layout()
   return [{ id: 'note', kind: 'note', ...note }, ...THINGS].map(spec => {
-    const isName = spec.id.startsWith('name-')
     const built = spec.kind === 'letter'
-      ? buildLetter(isName ? { ...spec, size: name.size } : spec, lit)
+      ? buildLetter({ ...spec, size: letters }, lit)
       : buildKnickknack(spec, lit)
     const object = built.object ?? built.mesh
     const parts = []
@@ -106,12 +105,12 @@ function markHeld(id) {
 
 // ─── Arrangement ────────────────────────────────────────────────────────────
 function startingPlaces() {
-  const { places, freezer, name, note } = layout()
-  const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * name.size
+  const { places, freezer, name, letters, note } = layout()
+  const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * letters
   const total = row.reduce((sum, l) => sum + l.width + gap, -gap)
   let x = -total / 2
   const word = row.map((l, n) => {
-    const place = { x: x + l.width / 2, z: freezerZ(name.z) - l.middle + (1.9 + (n % 2 ? 0.25 : -0.2)) * name.size, r: l.spec.r }
+    const place = { x: x + l.width / 2, z: freezerZ(name.z) - l.middle + (1.9 + (n % 2 ? 0.25 : -0.2)) * letters, r: l.spec.r }
     x += l.width + gap
     return [l.id, place]
   })

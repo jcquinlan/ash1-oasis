@@ -17,20 +17,12 @@ export const CREASES = {
     { path: [[0.10, 0.17], [0.17, 0.145], [0.235, 0.16]], press: 0.35, wear: 0 },
   ],
   beanie: [
-    { path: [[0, 0.74], [0.5, 0.715], [1, 0.735]], press: 0.8, wear: 0.4, fold: 'back', slope: 0.2 },
     { path: [[0, 0.84], [0.24, 1]], press: 0.5, wear: 0.2, fold: 'forward', slope: 0.26 },
-  ],
-  flowers: [
-    { path: [[1, 0.22], [0.70, 0]], press: 1, wear: 0.6, fold: 'forward', slope: 0.38 },
   ],
   laugh: [
     { path: [[0.25, 0], [0, 0.22]], press: 0.9, wear: 0.5, fold: 'forward', slope: 0.34 },
     { path: [[0.62, 1], [1, 0.70]], press: 0.7, wear: 0.35, fold: 'back', slope: 0.17 },
     { path: [[0.09, 0.72], [0.12, 0.79], [0.19, 0.83]], press: 0.3, wear: 0 },
-  ],
-  torn: [
-    { path: [[0.02, 0.60], [0.45, 0.635], [0.86, 0.60]], press: 1, wear: 0.4, fold: 'forward', slope: 0.15 },
-    { path: [[0.36, 0.02], [0.33, 0.5], [0.37, 1]], press: 0.7, wear: 0.25, fold: 'back', slope: 0.14 },
   ],
 }
 

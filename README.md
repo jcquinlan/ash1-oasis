@@ -43,7 +43,7 @@ The home page is a fridge door drawn with three.js, in `web/src/fridge/`. If it 
 
 - `main.js`: loading, scrolling, dragging, saving the arrangement
 - `layout.js`: what is on the door and where it starts, for desktop and phone
-- `prints.js` and `photos/`: the photos. The pictures there now are drawn placeholders. To hang a real one, save it under the same name. The fridge won't load if a listed photo is missing
+- `prints.js` and `photos/`: the photos. To hang another, add the file there and a line in `prints.js`, `layout.js` and `MAGNETS`. The fridge won't load if a listed photo is missing
 - `refrigerator.js`, `kitchen.js`, `surfaces.js`: the fridge, the room and their painted textures
 - `light.js`: morning sun (light theme) and moonlight (dark theme)
 - `air.js`: the tree outside the window, the breeze in it, and the dust
