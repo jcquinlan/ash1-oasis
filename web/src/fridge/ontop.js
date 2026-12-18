@@ -66,7 +66,7 @@ function radio(lit) {
     group.add(k)
     return k
   })
-  knobs[0].rotation.y = 0.7; knobs[1].rotation.y = -0.4
+  knobs[1].rotation.y = 0.4
   for (const x of [-1, 1]) put(new THREE.BoxGeometry(0.4, 0.6, 1.3), chrome, x * 2.6, -D / 2, -H - 0.95)
   put(new THREE.BoxGeometry(5.6, 0.7, 0.4), chrome, 0, -D / 2, -H - 1.6)
   const aerial = put(new THREE.CylinderGeometry(0.07, 0.07, 8.5, 5).rotateX(Math.PI / 2).translate(0, 0, -4.25), chrome, W / 2 - 0.8, -D + 0.8, -H - 0.3)
@@ -96,19 +96,19 @@ function radio(lit) {
     ctx.beginPath()
     for (let i = 0; i < 64; i++) {
       // With nothing coming in it idles: a slow wave, the way a scope left on does.
-      const v = heard ? (wave[i * 4] - 128) / 128 * 2.6 : Math.sin(i * 0.3 + sweep * 3) * 0.16 * Math.sin(sweep * 0.7 + i * 0.05)
+      const v = heard ? (wave[i * 4] - 128) / 128 * 1.7 : Math.sin(i * 0.3 + sweep * 3) * 0.16 * Math.sin(sweep * 0.7 + i * 0.05)
       ctx.lineTo(i * SCREEN / 63, SCREEN / 2 + Math.max(-1, Math.min(1, v)) * SCREEN * 0.36)
     }
     ctx.stroke()
     picture.needsUpdate = true
   }
   show(false)
-  return { group, show, dispose() { picture.dispose() } }
+  return { group, show, volume: knobs[0], tune: knobs[1] }
 }
 
 // An enamel mug, the camping kind, full.
 function mug(lit) {
-  const group = new THREE.Group(), R = 1.9, TALL = 4
+  const group = new THREE.Group(), R = 1.5, TALL = 3.3
   const enamel = lit(new THREE.MeshPhysicalMaterial({ color: '#e9e2cf', clearcoat: 0.7, clearcoatRoughness: 0.22 }))
   const rim = lit(new THREE.MeshStandardMaterial({ color: '#2f4f7a' })), coffee = lit(new THREE.MeshStandardMaterial({ color: '#2a170d' }))
   const side = [[0, 0], [R * 0.9, 0], [R, 0.3], [R, TALL]].map(p => new THREE.Vector2(...p))
@@ -118,7 +118,7 @@ function mug(lit) {
   const full = solid(new THREE.CircleGeometry(R - 0.08, 14), coffee)
   full.position.z = -TALL + 0.35
   full.rotation.x = Math.PI                                    // facing up
-  const handle = solid(new THREE.TorusGeometry(1, 0.24, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
+  const handle = solid(new THREE.TorusGeometry(0.82, 0.2, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
   handle.position.set(R - 0.1, 0, -TALL / 2)
   group.add(lip, full, handle)
   return { group, top: TALL }
@@ -146,40 +146,93 @@ function steam() {
         gl_FragColor = vec4( uTint, min( a, 1. ) * uThick );
       }`,
   })
-  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), material)
+  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(4, 7).rotateX(-Math.PI / 2), material)
   wisps.renderOrder = 5
   return { wisps, uniforms }
 }
 
+const SWEEP = 4.4                             // how far the volume knob turns from quietest to loudest, radians
+const NOTCH = 0.7                             // how far the tuning knob turns from one station to the next
+const TURN = 0.022                            // radians a knob turns for each pixel a finger drags it
+
 // stage: what takes the pointer. rayAt(event): the ray under it. wake(): draw a
-// frame. onSwitch(on): the radio was switched, by a click on it.
-export function onTop({ stage, scene, lit, rayAt, wake, onSwitch }) {
+// frame. onSwitch(on): the radio was switched, by a click on it. onVolume(v):
+// its volume knob was turned, to 0 for quietest up to 1. onTune(by): its tuning
+// knob was turned on by that many stations. `volume` is where the knob starts.
+export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5 }) {
   const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
   const caster = new THREE.Raycaster()
-  wisps.position.set(0, 0.2, -cup.top - 4)
-  cup.group.add(wisps)
-  scene.add(set.group, cup.group)
+  wisps.position.set(0, 0.2, -cup.top - 3.5)
+  const steaming = new THREE.Group()               // the steam rises from the mug, but does not turn with it
+  steaming.add(wisps)
+  scene.add(set.group, cup.group, steaming)
   let on = false, listen = null
 
-  const onRadio = e => {
+  // Which part of the radio is under the pointer: a knob, its case, or nothing.
+  const partAt = e => {
     const ray = rayAt(e)
     caster.set(ray.origin, ray.direction)
-    return caster.intersectObject(set.group, true).length > 0
+    const hit = caster.intersectObject(set.group, true)[0]?.object
+    return !hit ? null : hit.parent === set.volume ? 'volume' : hit.parent === set.tune ? 'tune' : 'case'
   }
-  // A click, or a tap that did not turn into a scroll.
+  // Clockwise is up. A knob turns the other way round from the way three.js counts.
+  let loud = volume, station = 0
+  const turnTo = () => { set.volume.rotation.y = -(loud - 0.5) * SWEEP; set.tune.rotation.y = 0.4 - station * NOTCH }
+  turnTo()
+  function setVolume(to) {
+    loud = Math.max(0, Math.min(1, to))
+    turnTo()
+    onVolume(loud)
+    wake(false)
+  }
+  function tuneBy(by) {
+    station += by
+    turnTo()
+    onTune(by)
+    wake(false)
+  }
+
+  // A click or tap on the case switches it. A knob is turned by dragging it
+  // sideways, or up and down with a mouse, and a click alone gives it one notch.
   let down = null
-  stage.addEventListener('pointerdown', e => { down = !e.button && !e.target.closest('a, button') && onRadio(e) ? { x: e.clientX, y: e.clientY } : null }, true)
-  stage.addEventListener('pointerup', e => {
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && onRadio(e)) onSwitch(!on)
-    down = null
+  stage.addEventListener('pointerdown', e => {
+    const part = !e.button && !e.target.closest('a, button, input') ? partAt(e) : null
+    down = part && { part, id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, was: loud, notches: 0 }
+    if (!part || part === 'case') return
+    stage.setPointerCapture(e.pointerId)
+    e.preventDefault()
+    e.stopPropagation()                         // the fridge is not being touched
   }, true)
-  stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') stage.classList.toggle('by-radio', onRadio(e)) })
+  stage.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && !down) stage.classList.toggle('by-radio', !!partAt(e))
+    if (down?.id !== e.pointerId || down.part === 'case') return
+    const turned = ((e.clientX - down.x) - (e.pointerType === 'mouse' ? e.clientY - down.y : 0)) * TURN
+    down.far = Math.max(down.far, Math.abs(turned))
+    if (down.part === 'volume') setVolume(down.was + turned / SWEEP)
+    else {
+      const notches = Math.trunc(turned / NOTCH)
+      if (notches !== down.notches) tuneBy(notches - down.notches)
+      down.notches = notches
+    }
+  }, true)
+  for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, e => {
+    if (down?.id !== e.pointerId) return
+    const { part, far, x, y } = down
+    down = null
+    if (end === 'pointercancel') return
+    if (part === 'case') { if (Math.hypot(e.clientX - x, e.clientY - y) < 10 && partAt(e)) onSwitch(!on) }
+    else if (far < 0.1) part === 'volume' ? setVolume(loud >= 1 ? 0.25 : loud + 0.25) : tuneBy(1)
+  }, true)
 
   return {
     // Where on the fridge they go: x across, and `shelf`, the top of the fridge.
+    // Neither was put down square.
     place({ radio: at, mug: by, shelf }) {
-      set.group.position.set(at, -2.2, shelf)
-      cup.group.position.set(by, -4.2, shelf)
+      set.group.position.set(at, -2.6, shelf)
+      set.group.rotation.z = 0.1
+      cup.group.position.set(by, -4.4, shelf)
+      cup.group.rotation.z = -0.5
+      steaming.position.copy(cup.group.position)
     },
     // The radio is on or off. `hear(into)` fills an array with the sound being
     // played and says whether there is any.

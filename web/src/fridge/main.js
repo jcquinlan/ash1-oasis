@@ -197,6 +197,10 @@ for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => {
 })
 document.documentElement.addEventListener('mouseleave', () => { pointer = null; leanTo(0) })
 
+// The words, links and signup hang this far in front of the door, in cm, so
+// they slide a little against it as the view moves.
+const FLOAT = 4
+
 // The page opens on the freezer door. Above that is the top of the fridge, a
 // scroll away. This is how far down the page the freezer is, in pixels.
 const home = () => view.attic * view.scale
@@ -241,8 +245,7 @@ function furnish() {
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
   marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
-  const { radio, mug } = layout().onTop
-  upTop.place({ radio: view.width * radio, mug: view.width * mug, shelf: view.top - 0.3 })
+  upTop.place({ radio: -2.2, mug: 5.7, shelf: view.top - 0.3 })      // together, in the middle
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.
@@ -359,7 +362,7 @@ function tick(now) {
   blow(dt, calm.matches)
   upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark' })
   lookDown()
-  const words = onScreen(0, 0, freezerZ(layout().text))
+  const words = onScreen(0, FLOAT, freezerZ(layout().text))
   intro.style.top = `${words.y}px`
   intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY - home())}px`      // it would cover things further down
@@ -554,11 +557,16 @@ canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() }
 // ─── On top of the fridge ───────────────────────────────────────────────────
 const radioSwitch = document.getElementById('radio-switch')
 function switchRadio(on) {
+  sound.clunk(on)
   sound.play(on)
   upTop.switch(on, sound.hear)
   radioSwitch.setAttribute('aria-pressed', on)
 }
-const upTop = onTop({ stage, scene, lit, rayAt, wake, onSwitch: switchRadio })
+const upTop = onTop({
+  stage, scene, lit, rayAt, wake, onSwitch: switchRadio, volume: sound.VOLUME,
+  onVolume: v => { sound.volume(v); sound.click(0.25) },
+  onTune: by => { sound.tune(by); sound.click(0.5) },
+})
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper

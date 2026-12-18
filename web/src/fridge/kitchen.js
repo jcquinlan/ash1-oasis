@@ -73,35 +73,7 @@ export function buildKitchen({ width: W, top, bottom, seam, sideHandles }, lit) 
   put(new THREE.LatheGeometry(jar, 14).rotateX(UPRIGHT), std({ color: color.dish, roughness: 0.4 }), side + 3.6, -17, counter)
   cupboard(-side - 12, top - 30, floor - 3)
 
-  // On top: whatever ended up there. The radio and the coffee are in ontop.js.
-  const cereal = painted(13, 18, 16, ctx => {
-    ctx.fillStyle = '#d9952b'; ctx.fillRect(0, 0, 13, 18)
-    ctx.fillStyle = '#fbf0d4'; ctx.beginPath(); ctx.ellipse(6.5, 12.6, 5, 3.2, 0, 0, 7); ctx.fill()
-    const roll = dice(4)
-    for (let i = 0; i < 26; i++) { ctx.strokeStyle = '#a8642a'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.arc(2.8 + roll() * 7.4, 11 + roll() * 3.2, 0.5, 0, 7); ctx.stroke() }
-    ctx.fillStyle = '#8c2d1c'; ctx.fillRect(0, 16.4, 13, 1.6)
-  })
-  const shelf = top - 0.3
-  put(facing(box(13, 5, 18), 13, 18), std({ map: cereal, roughness: 0.75 }), -W * 0.12, -15, shelf - 9)
-
-  // A trailing plant that has started down the front.
-  const vine = std({ color: '#5d7b3a', roughness: 0.7, side: THREE.DoubleSide }), young = std({ color: '#8aa04e', roughness: 0.7, side: THREE.DoubleSide })
-  const pot = [[0, 0], [2.7, 0], [3.4, 5], [3.8, 5], [3.8, 6.2], [0, 6.2]].map(p => new THREE.Vector2(...p))
-  const px = -W / 2 + (sideHandles ? 9 : 4.4)       // on a phone, out of the way of the coffee
-  put(new THREE.LatheGeometry(pot, 12).rotateX(UPRIGHT), std({ color: '#b5623a', roughness: 0.9 }), px, -10, shelf)
-  const leafShape = new THREE.Shape()
-  leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(1.3, 0.5, 0.95, 1.7); leafShape.quadraticCurveTo(0.6, 2.6, 0, 3.1); leafShape.quadraticCurveTo(-0.6, 2.6, -0.95, 1.7); leafShape.quadraticCurveTo(-1.3, 0.5, 0, 0)
-  const leafGeometry = new THREE.ShapeGeometry(leafShape, 3), roll = dice(77)
-  const pos = leafGeometry.attributes.position       // folded along its middle
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.abs(pos.getX(i)) * 0.45 - pos.getY(i) ** 2 * 0.05)
-  leafGeometry.computeVertexNormals()
-  leafGeometry.rotateX(Math.PI / 2)                   // hanging down the door
-  const trails = sideHandles ? [[-5.6, 3], [-2.6, 2], [1.6, 2]] : [[-1.4, 2], [3.6, 1]]      // on a phone, keep off the name
-  for (const [x, long] of trails) for (let i = 0; i < long; i++) {
-    const leaf = put(leafGeometry, i > long - 3 ? young : vine, px + x + Math.sin(i * 1.4 + x) * 0.8, 0.5 + roll() * 0.9, top - 2 + i * 0.95)
-    leaf.rotation.set((roll() - 0.3) * 0.5, (i % 2 ? 1 : -1) * (0.5 + roll() * 0.6), 0)
-    leaf.scale.setScalar(0.5 + roll() * 0.3)
-  }
+  // What is on top of the fridge is in ontop.js.
 
   return {
     object: kitchen,

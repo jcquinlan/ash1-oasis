@@ -55,6 +55,9 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
   position: absolute; left: 50%; translate: -50% 0; width: max-content; max-width: 100%; padding: 0 1rem;
   display: grid; gap: 0.5rem; text-align: center; line-height: 1.2; pointer-events: none;
 }
+/* It floats in front of the door (FLOAT in main.js), and this is its shadow on the enamel. */
+[data-fridge] #intro { filter: drop-shadow(0.3rem 0.5rem 0.3rem rgba(70, 40, 15, 0.3)); }
+[data-fridge][data-theme="dark"] #intro { filter: drop-shadow(0.3rem 0.5rem 0.3rem rgba(4, 8, 20, 0.5)); }
 [data-fridge] #intro a { pointer-events: auto; color: inherit; text-underline-offset: 3px; }
 [data-fridge] #intro p { font-size: clamp(0.9375rem, 1.25vw, 2.25rem); font-weight: 500; color: var(--fg-base); }
 [data-fridge] #intro nav { padding: 0; gap: 0.5em 1.75em; font-size: clamp(0.9375rem, 1.2vw, 2.125rem); font-weight: 500; color: var(--fg-base); }
