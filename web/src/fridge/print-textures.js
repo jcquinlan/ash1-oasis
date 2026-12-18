@@ -37,16 +37,20 @@ function texture(canvas, anisotropy, colorSpace = THREE.NoColorSpace) {
   return t
 }
 
-export async function loadPrint(spec, anisotropy) {
+function load(file) {
   const image = new Image()
-  const url = FILES[`./photos/${spec.file}`]
-  if (!url) throw new Error(`No photo at src/fridge/photos/${spec.file}`)
+  const url = FILES[`./photos/${file}`]
+  if (!url) throw new Error(`No photo at src/fridge/photos/${file}`)
   // Not image.decode(): that waits for as long as the tab is in the background.
-  await new Promise((resolve, reject) => {
-    image.onload = resolve
+  return new Promise((resolve, reject) => {
+    image.onload = () => resolve(image)
     image.onerror = () => reject(new Error(`Could not load ${url}`))
     image.src = url
   })
+}
+
+export async function loadPrint(spec, anisotropy) {
+  const [image, glitterImage] = await Promise.all([load(spec.file), spec.glitter && load(spec.glitter)])
 
   const { border, kind, width } = spec
   const picW = width - 2 * border.side
@@ -77,10 +81,19 @@ export async function loadPrint(spec, anisotropy) {
   sctx.fillStyle = '#fff'
   sctx.fillRect(...pic.map(v => v / 4))
 
+  // Where the picture is covered in glitter: white in a picture the photo's size.
+  let glitter = null
+  if (glitterImage) {
+    const [mask, gctx] = canvasOf(card.width / 2, card.height / 2)
+    gctx.drawImage(glitterImage, ...pic.map(v => v / 2))
+    glitter = texture(mask, anisotropy)
+  }
+
   return {
     width, height,
     map: texture(card, anisotropy, THREE.SRGBColorSpace),
     shine: texture(shine, anisotropy),
+    glitter,
     // Is there paper here? Only the torn print has gaps. u, v from the top left.
     solidAt: kind === 'torn'
       ? (u, v) => ctx.getImageData(u * card.width | 0, v * card.height | 0, 1, 1).data[3] > 100
