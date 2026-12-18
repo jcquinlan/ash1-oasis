@@ -245,7 +245,7 @@ function furnish() {
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
   marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
-  upTop.place({ radio: -2.2, mug: 5.7, shelf: view.top - 0.3 })      // together, in the middle
+  upTop.place({ radio: -2.7, mug: 6.1, shelf: view.top - 0.3 })      // together, in the middle
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.
@@ -574,6 +574,7 @@ const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
   onChange: () => { putBack.hidden = false },
+  onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
   rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),
   // What a ray hits on the door, and how far its front is from the door there.
