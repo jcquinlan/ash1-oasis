@@ -590,6 +590,18 @@ const marks = crayons({
   },
 })
 
+// For James, from the browser's console: where everything on the fridge is now,
+// as text to paste back when saying how it should start out. `copy(fridgeLayout())`
+// puts it on the clipboard. Places are cm from the middle of the fridge's
+// width (x) and down from the gap between the doors (z), and r is degrees of tilt.
+window.fridgeLayout = () => {
+  const round = v => Math.round(v * 100) / 100
+  const places = Object.entries(door.places()).map(([id, p]) => `    "${id}": { "x": ${round(p.x)}, "z": ${round(p.z)}, "r": ${round(p.r)} }`)
+  const text = `{\n  "layout": "${shape()}",\n  "window": "${innerWidth}x${innerHeight}",\n  "freezerTop": ${round(view.top)},\n  "fridgeBottom": ${round(view.bottom)},\n  "doorWidth": ${round(view.width)},\n  "places": {\n${places.join(',\n')}\n  }\n}`
+  console.log(text)
+  return text
+}
+
 measure()
 arrange()
 dress(warm)
