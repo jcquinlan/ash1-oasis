@@ -33,7 +33,7 @@ export function buildPrints({ scene, lit, anisotropy }) {
       clearcoatNormalMap: normalMap,
       clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness, clearcoatMap: art.shine,
       alphaTest: torn ? 0.5 : 0, alphaToCoverage: torn, shadowSide: THREE.DoubleSide,
-      userData: { glitter: art.glitter, flakes: art.width / 0.07 },      // flakes across the print
+      userData: { glitter: art.glitter, flakes: art.width / 0.34 },      // sparkles across the print
     }))
     const edge = lit(new THREE.MeshStandardMaterial({ color: '#e6e1d6', roughness: 0.9, shadowSide: THREE.DoubleSide }))
     const mesh = new THREE.Mesh(sheet.geometry, torn ? [face] : [face, edge])
