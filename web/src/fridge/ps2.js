@@ -57,26 +57,37 @@ export function ps2({ sun, window, stove, themes }) {
     const metal = src.metalness > 0.2, shiny = !metal && src.clearcoat > 0.3, clear = src.blending === THREE.CustomBlending
     // Coated card, like a postcard: a band of glare lies across it and slides as the eye moves.
     const coated = !!src.map && src.clearcoatRoughness < 0.15
+    // Glitter, where the print's mask is white: each flake flashes at its own places as the eye or the print moves.
+    const { glitter, flakes } = src.userData
     const m = new THREE.MeshLambertMaterial({
       color: src.color, map: src.map, side: src.side, shadowSide: src.shadowSide, alphaTest: src.alphaTest, opacity: src.opacity, depthWrite: src.depthWrite,
       blending: src.blending, blendSrc: src.blendSrc, blendDst: src.blendDst,
     })
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms, leafUniforms)
+      if (glitter) Object.assign(shader.uniforms, { uGlitter: { value: glitter }, uFlakes: { value: flakes } })
       shader.vertexShader = shader.vertexShader
-        .replace('void main() {', 'uniform vec3 uSunAt, uStoveAt; varying vec3 vLight; varying vec2 vBall;\nvoid main() {')
+        .replace('void main() {', 'uniform vec3 uSunAt, uStoveAt; varying vec3 vLight; varying vec2 vBall; varying vec2 vEye;\nvoid main() {')
         .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
           vec3 N = normalize( mat3( modelMatrix ) * objectNormal ), P = ( modelMatrix * vec4( transformed, 1. ) ).xyz;
           vec3 toStove = uStoveAt - P;
           vLight = vec3( max( dot( N, normalize( uSunAt - P ) ), 0. ), .62 + .38 * dot( N, vec3( -.34, .83, -.44 ) ),
             max( dot( N, normalize( toStove ) ) * .8 + .2, 0. ) * 4.5 * pow( 300. / ( 300. + dot( toStove, toStove ) ), 2. ) );
           vBall = reflect( normalize( P - cameraPosition ), N ).xz * .5 + .5;
+          vEye = cameraPosition.xz - P.xz + N.xz * 30.;
           ${coated ? 'vBall.x = dot( P.xz, vec2( .42, .5 ) ) - ( cameraPosition.x - P.x ) * .22 + ( cameraPosition.z - P.z ) * .12 + ( N.x + N.z ) * 9.;' : ''}
           ${metal ? 'vBall = ( N.xz * .9 + ( vBall * 2. - 1. ) * .2 ) * .5 + .5; vBall.y += P.z * .035;      // square metal: each side its own tone, sliding along its length' : ''}`)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', /* glsl */`#include <shadowmap_pars_fragment>
           uniform vec3 uSun, uRoom, uSpill; uniform sampler2D uGloss, uChrome; uniform vec3 uShine;
-          varying vec3 vLight; varying vec2 vBall;
+          varying vec3 vLight; varying vec2 vBall; varying vec2 vEye;
+          ${glitter ? `uniform sampler2D uGlitter; uniform float uFlakes;
+          vec3 sparkle( vec2 uv ) {
+            vec2 flake = floor( uv * uFlakes );
+            vec3 own = fract( sin( vec3( dot( flake, vec2( 127.1, 311.7 ) ), dot( flake, vec2( 269.5, 183.3 ) ), dot( flake, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
+            float flash = pow( .5 + .5 * sin( own.z * 6.2832 + dot( vEye, own.xy - .5 ) * 5. ), 80. );
+            return flash * mix( vec3( 1. ), .5 + .5 * cos( 6.2832 * ( own.x + vec3( 0., .33, .67 ) ) ), .6 );      // some white, some coloured
+          }` : ''}
           ${INVERSE_DISTANCE}
           ${LEAVES}
           // Every edge is equally soft, however high the thing casting it.
@@ -107,11 +118,12 @@ export function ps2({ sun, window, stove, themes }) {
           ${shiny ? `vec3 shine = texture2D( uGloss, vBall ).rgb * uShine * mix( .5, 1., sunny );
             total = ${clear ? 'vec3( 1. )' : `total + shine * ${src.map ? '.12' : '.6'}`};` : ''}
           ${coated ? 'float glare = pow( .5 + .5 * sin( vBall.x ), 5. ); total += uShine * vec3( 1., .95, .86 ) * glare * mix( .1, .27, sunny );' : ''}
+          ${glitter ? 'total += sparkle( vMapUv ) * texture2D( uGlitter, vMapUv ).r * ( uShine + light ) * .9;' : ''}
           ${shiny && clear ? 'diffuseColor.a = max( diffuseColor.a * .3, shine.r * shine.r * .8 );' : ''}`)
         .replace('#include <lights_fragment_maps>', '')
         .replace('#include <lights_fragment_end>', 'reflectedLight.directDiffuse = total;')
     }
-    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map} ${coated}`
+    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map} ${coated} ${!!glitter}`
     src.dispose()
     return m
   }
