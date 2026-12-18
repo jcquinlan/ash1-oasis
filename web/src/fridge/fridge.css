@@ -65,13 +65,12 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 
 /* The signup, under the links. */
 [data-fridge] #signup, [data-fridge] #signup-done {
-  justify-self: center; width: 22em; max-width: calc(100vw - 2rem); margin-top: 0.5em;
+  justify-self: center; width: 26em; max-width: calc(100vw - 2rem); margin-top: 0.5em;
   font-size: clamp(0.9375rem, 1.1vw, 2rem); color: var(--fg-base);
 }
 [data-fridge] #signup { gap: 0.4em; }
 [data-fridge] #signup[hidden] { display: none; }
-[data-fridge] #signup label, [data-fridge] #signup-error, [data-fridge] #signup-done { font-size: 0.875em; font-weight: 500; }
-[data-fridge] #signup label { color: inherit; }
+[data-fridge] #signup-error, [data-fridge] #signup-done { font-size: 0.875em; font-weight: 500; }
 [data-fridge] #signup-email, [data-fridge] #signup button {
   pointer-events: auto; height: 2.5em; font-size: max(16px, 1em);      /* below 16px, iPhones zoom the page in when the field is tapped */
   border-radius: 6px;
