@@ -146,53 +146,6 @@ function timer(lit) {
   }
 }
 
-// ─── Signup pad ─────────────────────────────────────────────────────────────
-// What it says is printed on the paper, so things can cover it. The real form
-// fields lie over it, see-through; `fields` says where, in centimetres.
-function note(lit, { w, h }) {
-  const left = 1.3, wide = w - left * 2
-  const fields = { input: { x: left, y: h - 6.6, w: wide, h: 2 }, button: { x: left, y: h - 3.5, w: 6, h: 2 } }
-  const { map, ctx } = canvasTexture(w, h, 80, () => {})
-  // state: undefined, 'sending', 'failed' or 'done'. message: what to say about it.
-  const write = ({ value = '', typing = false, state, message } = {}) => {
-    const { input, button } = fields
-    ctx.fillStyle = '#f4ecd2'; ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#3d352e'; ctx.textBaseline = 'middle'; ctx.font = '500 0.82px Inter, sans-serif'
-    const lines = ['']
-    for (const word of (message ?? 'New posts and launches, by email. Rarely.').split(' ')) {
-      const longer = `${lines.at(-1)} ${word}`.trim()
-      if (ctx.measureText(longer).width > wide) lines.push(word)
-      else lines[lines.length - 1] = longer
-    }
-    if (state === 'failed') ctx.fillStyle = '#a5381f'
-    // Sits just above the field, or at the top of the pad once the form is gone.
-    const first = state === 'done' ? 2.6 : input.y - 0.75 - (lines.length - 1) * 1.15
-    lines.forEach((l, n) => ctx.fillText(l, left, first + n * 1.15))
-    if (state === 'done') { map.needsUpdate = true; return }
-    ctx.font = '400 0.86px Inter, sans-serif'
-    if (!typing) {                              // the real field shows what is being typed
-      ctx.fillStyle = value ? '#3d352e' : '#857868'
-      ctx.save(); ctx.beginPath(); ctx.rect(input.x, input.y, input.w, input.h); ctx.clip()
-      ctx.fillText(value || 'you@example.com', input.x, input.y + input.h / 2)
-      ctx.restore()
-    }
-    ctx.fillStyle = '#9a8d80'; ctx.fillRect(input.x, input.y + input.h - 0.1, input.w, 0.1)
-    ctx.fillStyle = '#3d352e'; ctx.beginPath(); ctx.roundRect(button.x, button.y, button.w, button.h, 0.2); ctx.fill()
-    ctx.fillStyle = '#f4ecd2'; ctx.font = '600 0.82px Inter, sans-serif'; ctx.textAlign = 'center'
-    ctx.fillText(state === 'sending' ? 'Joining…' : 'Join the list', button.x + button.w / 2, button.y + button.h / 2)
-    ctx.textAlign = 'left'
-    map.needsUpdate = true
-  }
-  write()
-  const paper = lit(new THREE.MeshStandardMaterial({ color: '#f4ecd2', roughness: 0.9 }))
-  const print = at(solid(flat(new THREE.PlaneGeometry(w - 0.12, h - 0.12)), lit(new THREE.MeshStandardMaterial({ map, roughness: 0.9 }))), 0, 0.705, 0)
-  print.castShadow = false
-  const object = group(
-    solid(new THREE.BoxGeometry(w, 0.7, h).translate(0, 0.35, 0), paper), print,
-    at(solid(new THREE.BoxGeometry(w + 0.3, 1, 1.3), plastic(lit, '#b5694d')), 0, 0.55, -h / 2 + 0.35))
-  return { object, width: w, height: h, thickness: 0.7, fields, write }
-}
-
 // ─── Words ──────────────────────────────────────────────────────────────────
 function word(lit, { text }) {
   const H = 1.15, THICK = 0.42                 // cut from thick magnet sheet: a printed face on dark rubber
@@ -212,5 +165,5 @@ function word(lit, { text }) {
   return { object, width: W, height: H, thickness: THICK + 0.01 }
 }
 
-const BUILDERS = { googlyEye, timer, note, word }
+const BUILDERS = { googlyEye, timer, word }
 export const buildKnickknack = (spec, lit) => BUILDERS[spec.kind](lit, spec)
