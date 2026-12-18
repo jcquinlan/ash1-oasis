@@ -19,8 +19,22 @@ const LONG = 6.2                              // the crayon, cm
 const GRIP = new THREE.Vector3(0.6, 0.58, -0.55).normalize()      // how it is held: up, right and toward you
 
 // ─── The box ────────────────────────────────────────────────────────────────
+// A crayon, tip at the origin and pointing along +y, as [wax, paper wrapper].
+function crayonShape() {
+  return [
+    mergeGeometries([
+      new THREE.ConeGeometry(0.36, 0.9, 8).rotateX(Math.PI).translate(0, 0.45, 0),
+      new THREE.CylinderGeometry(0.36, 0.36, LONG - 0.9, 8).translate(0, 0.9 + (LONG - 0.9) / 2, 0),
+    ]),
+    new THREE.CylinderGeometry(0.39, 0.39, LONG * 0.5, 8).translate(0, LONG * 0.52, 0),
+  ]
+}
+const SPILLED = [[1, 11.2, 1.3, -1.2], [4, 6.6, 4.8, -2]]      // which crayons fell out: number, x, y and turn on the floor
+
+// Knocked over, its mouth to the right, with a couple rolled out across the floor.
+// Its origin is on the floor under its middle.
 function crayonBox(lit) {
-  const box = new THREE.Group(), W = 6.6, D = 2.2, H = 6.2
+  const box = new THREE.Group(), lying = new THREE.Group(), W = 6.6, D = 2.2, H = 6.2
   const mat = props => lit(new THREE.MeshStandardMaterial(props))
   const label = painted(W, H, 20, ctx => {
     ctx.fillStyle = '#e9b82c'; ctx.fillRect(0, 0, W, H)
@@ -33,25 +47,31 @@ function crayonBox(lit) {
   })
   const carton = solid(facing(new THREE.BoxGeometry(W, D, H), W, H), mat({ map: label }))
   carton.position.set(0, 0, -H / 2)
-  box.add(carton, solid(new THREE.BoxGeometry(W - 0.5, D - 0.5, 0.1).translate(0, 0, -H - 0.03), mat({ color: '#3a2a1c' })))
+  lying.add(carton, solid(new THREE.BoxGeometry(W - 0.5, D - 0.5, 0.1).translate(0, 0, -H - 0.03), mat({ color: '#3a2a1c' })))
   CRAYONS.forEach(([, color], n) => {
+    if (SPILLED.some(([fell]) => fell === n)) return
     const x = (n - 2.5) * 0.98, tall = 1.3 + (n % 3) * 0.35, wax = mat({ color })
-    box.add(
+    lying.add(
       solid(new THREE.CylinderGeometry(0.36, 0.36, tall, 7).rotateX(Math.PI / 2).translate(x, 0.1, -H - tall / 2), wax),
       solid(new THREE.ConeGeometry(0.36, 0.8, 7).rotateX(-Math.PI / 2).translate(x, 0.1, -H - tall - 0.4), wax))
   })
-  box.rotation.set(-0.1, 0, 0.09)                 // set down in a hurry
+  lying.rotation.y = -Math.PI / 2 - 0.05        // on its side, not quite square to the floor
+  lying.position.set(-H / 2, 0, -W / 2 - 0.1)
+  box.add(lying)
+  for (const [n, x, y, turn] of SPILLED) {
+    const [body, wrap] = crayonShape(), fallen = new THREE.Group()
+    fallen.add(solid(body, mat({ color: CRAYONS[n][1] })), solid(wrap, mat({ color: '#f3ead2' })))
+    fallen.position.set(x - H / 2, y, -0.4)
+    fallen.rotation.z = turn
+    box.add(fallen)
+  }
   return box
 }
 
 // The one in the hand. Its tip is at its origin and it points along +y.
 function crayonInHand(lit) {
   const wax = lit(new THREE.MeshStandardMaterial({ color: '#fff' }))
-  const body = mergeGeometries([
-    new THREE.ConeGeometry(0.36, 0.9, 8).rotateX(Math.PI).translate(0, 0.45, 0),
-    new THREE.CylinderGeometry(0.36, 0.36, LONG - 0.9, 8).translate(0, 0.9 + (LONG - 0.9) / 2, 0),
-  ])
-  const wrap = new THREE.CylinderGeometry(0.39, 0.39, LONG * 0.5, 8).translate(0, LONG * 0.52, 0)
+  const [body, wrap] = crayonShape()
   const crayon = new THREE.Group()
   crayon.add(solid(body, wax), solid(wrap, lit(new THREE.MeshStandardMaterial({ color: '#f3ead2' }))))
   for (const part of crayon.children) {
@@ -118,8 +138,9 @@ function film(lit, wax, w, h) {
 // the ray from the eye to a place on the door. pick(ray): what on the door it
 // hits, as { id, x, z, top }. surface(id): what that is, as { map, width, height }
 // for a print, or { object, width, height, thickness, order() } for anything
-// else. wake(): draw a frame. onChange(): something was drawn.
-export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, wake, onChange }) {
+// else. press(id, x, z): the tip is pushing on that thing there, or on nothing
+// with no id. wake(): draw a frame. onChange(): something was drawn.
+export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, press, wake, onChange }) {
   const box = crayonBox(lit), caster = new THREE.Raycaster(), { crayon, wax } = crayonInHand(lit)
   scene.add(box, crayon)
   let kept = {}
@@ -173,6 +194,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
   let held = null                                // which crayon is in the hand, by number
   let down = null                                // the finger or button drawing, if one is
   let line = null                                // the line being drawn: { on, points }
+  let lifted = false                             // the tip has just come off, and what it pressed has yet to spring back
   const hand = { x: 0, z: 0 }, tip = { x: 0, y: HOVER, z: 0 }        // where the hand is over the door, and the tip
   const fingers = new Map()                      // every finger down, and where it was last
 
@@ -202,8 +224,9 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
     wake()
   }
   function putDown() {
+    down = null
     finish()
-    held = down = null
+    held = null
     fingers.clear()
     crayon.visible = false
     stage.classList.remove('crayon')
@@ -221,6 +244,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
     hand.z = ray.origin.z + ray.direction.z * t
   }
   function finish() {
+    if (down === null) { press(); lifted = true }
     if (!line) return
     const lines = (kept[which] ??= [])
     lines.push({ c: held, on: line.on, p: line.points })
@@ -233,6 +257,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
   function mark() {
     const hit = pick(rayThrough(tip.x, tip.z))
     const on = hit?.id, x = +(hit ? hit.x : tip.x).toFixed(2), z = +(hit ? hit.z : tip.z).toFixed(2)
+    press(on, x, z)
     if (line && line.on !== on) finish()                          // it has run off one thing and onto another
     const sheet = waxOn(on)
     if (!sheet) return
@@ -269,8 +294,8 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
       } else {                                                     // a second finger: they want to scroll
         const dot = line && line.points.length <= 6
         if (dot) line = null                                       // and the first only left a dot on its way down
-        finish()
         down = null
+        finish()
         crayon.visible = false
         if (dot) repaint()
       }
@@ -336,7 +361,9 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
     },
     // Moves the crayon in the hand on by a moment. Returns whether it is still moving.
     step(dt) {
-      if (held === null || !crayon.visible) return false
+      const sprung = lifted
+      lifted = false
+      if (held === null || !crayon.visible) return sprung
       // While drawing, the tip drags: it trails the hand and catches up when the hand stops.
       const follow = 1 - Math.exp(-dt * (down === null ? 38 : DRAG))
       tip.x += (hand.x - tip.x) * follow
@@ -348,9 +375,9 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, w
       lean.set(hand.x - tip.x, 0, hand.z - tip.z).multiplyScalar(0.5).add(GRIP).normalize()
       crayon.position.set(tip.x, tip.y, tip.z)
       crayon.quaternion.setFromUnitVectors(UP, lean)
-      return Math.hypot(hand.x - tip.x, hand.z - tip.z) > 0.004 || Math.abs(rest - tip.y) > 0.004
+      return sprung || down !== null || Math.hypot(hand.x - tip.x, hand.z - tip.z) > 0.004 || Math.abs(rest - tip.y) > 0.004
     },
-    // Stands the box on the floor.
+    // Puts the box on the floor.
     stand(x, y, floor) { box.position.set(x, y, floor) },
     drawn: () => (kept[which]?.length ?? 0) > 0,
     wipe() {
