@@ -100,6 +100,21 @@ const TILE = 128, GRAIN = 22                  // a patch of wax: pixels across, 
 
 // A patch of one crayon's wax as it lies on one kind of surface: flecks of
 // slightly uneven colour, with the places it skipped left clear.
+// A hand moving fast bears down less: the line thins, and the wax skips more.
+// `light` is how lightly a stretch was drawn, 0 for a slow firm line and 1 for a quick one.
+const SLOW = 12, QUICK = 70                    // cm a second: full weight up to the first, lightest from the second
+const THIN = 0.5                               // how much of its width the lightest line keeps
+const lightness = speed => Math.min(1, Math.max(0, (speed - SLOW) / (QUICK - SLOW)))
+// What a light line leaves out, from nothing to most of it. Either wax or not,
+// so that going over a join twice takes nothing more away.
+const MISSES = [0, 0.16, 0.3, 0.44, 0.58].map((gone, n) => {
+  const c = document.createElement('canvas'), roll = dice(41 + n)
+  c.width = c.height = TILE
+  const ctx = c.getContext('2d')
+  for (let i = 0; i < gone * TILE * TILE / 3.2; i++) ctx.fillRect(roll() * TILE, roll() * TILE, 1 + roll() * 2.4, 1 + roll() * 1.6)
+  return c
+})
+
 const patches = new Map()
 function patch(color, feel) {
   const key = color + feel
@@ -141,6 +156,7 @@ function ink(w, h, px, feel) {
   canvas.width = Math.max(2, Math.round(w * px))
   canvas.height = Math.max(2, Math.round(h * px))
   const ctx = canvas.getContext('2d'), { wide, sway } = FEEL[feel], waxes = new Map()
+  const misses = MISSES.map(m => { const made = ctx.createPattern(m, 'repeat'); made.setTransform(new DOMMatrix().scale(px / GRAIN)); return made })
   const wax = color => {
     if (!waxes.has(color)) {
       const made = ctx.createPattern(patch(color, feel), 'repeat')
@@ -154,16 +170,19 @@ function ink(w, h, px, feel) {
   return {
     canvas,
     // One stroke at a time, so a line comes out the same drawn bit by bit or all at once.
-    line(color, points) {
-      ctx.strokeStyle = wax(color)
-      const stroke = (x0, z0, x1, z1, heading) => {
-        ctx.lineWidth = widthAt((x0 + x1) / 2, (z0 + z1) / 2, heading, sway) * wide * px
-        ctx.beginPath(); ctx.moveTo(...at(x0, z0)); ctx.lineTo(...at(x1, z1)); ctx.stroke()
+    // light: how lightly each point was reached, one for each. Without it the line is firm throughout.
+    line(color, points, light) {
+      const stroke = (x0, z0, x1, z1, heading, l = 0) => {
+        ctx.lineWidth = widthAt((x0 + x1) / 2, (z0 + z1) / 2, heading, sway) * wide * (1 - (1 - THIN) * l) * px
+        ctx.beginPath(); ctx.moveTo(...at(x0, z0)); ctx.lineTo(...at(x1, z1))
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = wax(color); ctx.stroke()
+        const missed = Math.round(l * (MISSES.length - 1))
+        if (missed) { ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = misses[missed]; ctx.stroke() }
       }
       if (points.length === 2) stroke(points[0], points[1], points[0] + 0.01, points[1], SLANT)
       for (let i = 2; i < points.length; i += 2) {
         const x0 = points[i - 2], z0 = points[i - 1], x1 = points[i], z1 = points[i + 1]
-        stroke(x0, z0, x1, z1, Math.atan2(z1 - z0, x1 - x0))
+        stroke(x0, z0, x1, z1, Math.atan2(z1 - z0, x1 - x0), light?.[i / 2])
       }
     },
     wipe() { ctx.clearRect(0, 0, canvas.width, canvas.height) },
@@ -222,7 +241,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       }
       const layer = ink(s.width, s.height, px, s.feel), ctx = picture.getContext('2d')
       const show = () => { ctx.drawImage(pictures.get(id), 0, 0); ctx.drawImage(layer.canvas, 0, 0); s.map.needsUpdate = true }
-      made = { line(color, points) { layer.line(color, points); show() }, wipe() { layer.wipe(); show() } }
+      made = { line(color, points, light) { layer.line(color, points, light); show() }, wipe() { layer.wipe(); show() } }
     } else {
       const w = s.width + 0.5, h = s.height + 0.5, layer = ink(w, h, 40, s.feel), f = film(lit, layer, w, h), grown = s.object.scale.x
       f.mesh.scale.setScalar(1 / grown)                           // a letter is a scaled model, and the film is in real cm
@@ -230,7 +249,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       f.material.color.setScalar(bright)
       Object.defineProperty(f.mesh, 'renderOrder', { get: () => s.order() + 0.4 })      // with its thing, in the hand or on the door
       s.object.add(f.mesh)
-      made = { film: f, line(color, points) { layer.line(color, points); f.map.needsUpdate = true }, wipe() { s.object.remove(f.mesh); f.dispose() } }
+      made = { film: f, line(color, points, light) { layer.line(color, points, light); f.map.needsUpdate = true }, wipe() { s.object.remove(f.mesh); f.dispose() } }
     }
     onThings.set(id, made)
     return made
@@ -239,12 +258,13 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
     door.wipe()
     for (const w of onThings.values()) w.wipe()
     onThings.clear()
-    for (const { c, on, p } of kept[which] ?? []) if (CRAYONS[c]) waxOn(on)?.line(CRAYONS[c][1], p)
+    for (const { c, on, p, l } of kept[which] ?? []) if (CRAYONS[c]) waxOn(on)?.line(CRAYONS[c][1], p, l)
   }
 
   let held = null                                // which crayon is in the hand, by number
   let down = null                                // the finger or button drawing, if one is
-  let line = null                                // the line being drawn: { on, points }
+  let line = null                                // the line being drawn: { on, points, light }
+  let light = 0, since = 0                       // how lightly the hand is drawing, and how long since the last point went down
   let lifted = false                             // the tip has just come off, and what it pressed has yet to spring back
   const hand = { x: 0, z: 0 }, tip = { x: 0, y: HOVER, z: 0 }        // where the hand is over the door, and the tip
   const fingers = new Map()                      // every finger down, and where it was last
@@ -298,14 +318,15 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
     if (down === null) { press(); lifted = true }
     if (!line) return
     const lines = (kept[which] ??= [])
-    lines.push({ c: held, on: line.on, p: line.points })
+    lines.push({ c: held, on: line.on, p: line.points, ...(line.light.some(l => l) ? { l: line.light } : {}) })
     while (lines.length > 1 && lines.reduce((sum, l) => sum + l.p.length, 0) > MOST) lines.shift()
     line = null
     keep()
     onChange()
   }
   // Puts wax down where the tip is now, on whatever is under it.
-  function mark() {
+  function mark(dt = 0) {
+    since += dt
     const hit = pick(rayThrough(tip.x, tip.z))
     const on = hit?.id, x = +(hit ? hit.x : tip.x).toFixed(2), z = +(hit ? hit.z : tip.z).toFixed(2)
     press(on, x, z)
@@ -313,14 +334,20 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
     const sheet = waxOn(on)
     if (!sheet) return
     if (!line) {
-      line = { on, points: [x, z] }
+      line = { on, points: [x, z], light: [+light.toFixed(2)] }
       sheet.line(CRAYONS[held][1], line.points)
+      since = 0
       return
     }
-    const n = line.points.length
-    if (Math.hypot(x - line.points[n - 2], z - line.points[n - 1]) < 0.08) return
-    sheet.line(CRAYONS[held][1], [line.points[n - 2], line.points[n - 1], x, z])
+    const n = line.points.length, far = Math.hypot(x - line.points[n - 2], z - line.points[n - 1])
+    if (far < 0.08) return
+    // Eased, so a line fades in and out of its quick stretches. Catching up with the hand as it lifts is not one of them.
+    if (dt) light += (lightness(far / since) - light) * 0.4
+    since = 0
+    const l = +light.toFixed(2)
+    sheet.line(CRAYONS[held][1], [line.points[n - 2], line.points[n - 1], x, z], [0, l])
     line.points.push(x, z)
+    line.light.push(l)
   }
 
   // These run before the fridge's own, and keep the pointer from it while a
@@ -338,6 +365,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       fingers.set(e.pointerId, e.clientY)
       if (fingers.size === 1) {
         down = e.pointerId
+        light = since = 0
         reach(e)
         if (e.pointerType !== 'mouse') Object.assign(tip, hand)   // a finger arrives from nowhere
         crayon.visible = true
@@ -405,7 +433,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       scene.add(f.mesh)
       door = {
         film: f,
-        line(color, points) { layer.line(color, points.map((v, i) => (i % 2 ? v - middle : v))); f.map.needsUpdate = true },
+        line(color, points, light) { layer.line(color, points.map((v, i) => (i % 2 ? v - middle : v)), light); f.map.needsUpdate = true },
         wipe() { layer.wipe(); f.map.needsUpdate = true },
       }
       repaint()
@@ -421,7 +449,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, p
       tip.z += (hand.z - tip.z) * follow
       const under = pick(rayThrough(tip.x, tip.z))?.top ?? 0, rest = under + (down === null ? HOVER : 0.04)
       tip.y += (rest - tip.y) * (1 - Math.exp(-dt * (down === null ? 30 : 60)))
-      if (down !== null && tip.y - rest < 0.5) mark()
+      if (down !== null && tip.y - rest < 0.5) mark(dt)
       // The hand leads and the tip follows, so the crayon leans into the stroke.
       lean.set(hand.x - tip.x, 0, hand.z - tip.z).multiplyScalar(0.5).add(GRIP).normalize()
       crayon.position.set(tip.x, tip.y, tip.z)
