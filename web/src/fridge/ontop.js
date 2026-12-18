@@ -1,0 +1,200 @@
+import * as THREE from 'three'
+import { solid } from './models.js'
+import { facing, painted } from './surfaces.js'
+
+// What is on top of the fridge, up where you have to scroll to see it: a chunky
+// radio built like an oscilloscope, and a cup of coffee someone has just put
+// down. radio-sound.js is what the radio plays.
+//
+// The doors' faces are the plane y = 0. x runs right, z runs down, so up is -z.
+
+const UPRIGHT = -Math.PI / 2                  // turns a lathe's up into the fridge's up
+const W = 10, D = 7, H = 7.4                  // the radio's case, cm
+const TUBE = 2.35                             // the round screen's radius
+const SCREEN = 96                             // its picture, pixels across
+
+function radio(lit) {
+  const group = new THREE.Group()
+  const mat = props => lit(new THREE.MeshStandardMaterial(props))
+  const put = (geometry, material, x, y, z) => {
+    const mesh = solid(geometry, material)
+    mesh.position.set(x, y, z)
+    group.add(mesh)
+    return mesh
+  }
+  const cream = mat({ color: '#d8cba8' }), dark = mat({ color: '#2f2a25' }), chrome = mat({ color: '#f1e6d2', metalness: 1 }), knob = mat({ color: '#b5482f' })
+
+  // The case, with the front panel painted on: the tube's bezel, a grille, and what the knobs are for.
+  const tx = -W / 2 + 3.2, tz = -H / 2 - 0.35                  // the middle of the tube, on the front
+  const panel = painted(W, H, 24, ctx => {
+    ctx.fillStyle = '#d8cba8'; ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = '#39332d'; ctx.fillRect(0.45, 0.45, W - 0.9, H - 0.9)
+    ctx.fillStyle = '#1c1815'; ctx.beginPath(); ctx.arc(tx + W / 2, tz + H, TUBE + 0.42, 0, 7); ctx.fill()
+    ctx.fillStyle = '#8f856f'; ctx.beginPath(); ctx.arc(tx + W / 2, tz + H, TUBE + 0.2, 0, 7); ctx.fill()
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = '#17130f'; ctx.fillRect(6.5, 1.05 + i * 0.5, 2.7, 0.24) }      // where the sound comes out
+    ctx.fillStyle = '#d8cba8'; ctx.font = '700 0.42px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText('VOL', 6.95, 6.55); ctx.fillText('TUNE', 8.75, 6.55)
+    ctx.fillText('ON', 1.15, 6.55)
+    ctx.strokeStyle = '#d8cba8'; ctx.lineWidth = 0.05
+    for (const x of [6.95, 8.75]) for (let a = -2.2; a <= -0.9; a += 0.26) {      // ticks around each knob
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 0.82, 5.05 + Math.sin(a) * 0.82); ctx.lineTo(x + Math.cos(a) * 1, 5.05 + Math.sin(a) * 1); ctx.stroke()
+    }
+  })
+  put(facing(new THREE.BoxGeometry(W, D, H), W, H), mat({ map: panel }), 0, -D / 2, -H / 2)
+  put(new THREE.BoxGeometry(W + 0.5, D + 0.3, 0.5), cream, 0, -D / 2, -H - 0.2)                     // a lid with a lip
+  for (const x of [-1, 1]) for (const y of [-1, 1]) put(new THREE.BoxGeometry(1, 1, 0.4), dark, x * (W / 2 - 1), -D / 2 + y * (D / 2 - 1), -0.2).position.z = 0.02
+
+  // The tube: its picture is lit from inside, so the room's light does not reach it.
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SCREEN
+  const picture = new THREE.CanvasTexture(canvas)
+  picture.colorSpace = THREE.SRGBColorSpace
+  const tube = new THREE.Mesh(new THREE.CircleGeometry(TUBE, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: picture }))
+  tube.position.set(tx, 0.03, tz - 0.0)
+  group.add(tube)
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.2, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3a1410' }))
+  lamp.position.set(-W / 2 + 1.15, 0.03, -1.55)
+  group.add(lamp)
+
+  // Two knobs to turn, a handle to carry it by, and an aerial.
+  const dial = new THREE.CylinderGeometry(0.62, 0.7, 0.7, 10), mark = new THREE.BoxGeometry(0.1, 0.06, 0.5)
+  const knobs = [6.95, 8.75].map(x => {
+    const k = new THREE.Group()
+    k.add(solid(dial, knob), solid(mark, cream))
+    k.children[1].position.set(0, 0.36, -0.3)
+    k.position.set(x - W / 2, 0.35, -H + 5.05)
+    group.add(k)
+    return k
+  })
+  knobs[0].rotation.y = 0.7; knobs[1].rotation.y = -0.4
+  for (const x of [-1, 1]) put(new THREE.BoxGeometry(0.4, 0.6, 1.3), chrome, x * 2.6, -D / 2, -H - 0.95)
+  put(new THREE.BoxGeometry(5.6, 0.7, 0.4), chrome, 0, -D / 2, -H - 1.6)
+  const aerial = put(new THREE.CylinderGeometry(0.07, 0.07, 8.5, 5).rotateX(Math.PI / 2).translate(0, 0, -4.25), chrome, W / 2 - 0.8, -D + 0.8, -H - 0.3)
+  aerial.rotation.y = -0.42
+  put(new THREE.SphereGeometry(0.2, 6, 4), chrome, W / 2 - 0.8 + Math.sin(0.42) * 8.5, -D + 0.8, -H - 0.3 - Math.cos(0.42) * 8.5)
+
+  // What the tube shows. Off: dark glass. On: the sound, drawn the way a scope
+  // draws it, each sweep fading as the next goes over it.
+  const ctx = canvas.getContext('2d'), wave = new Uint8Array(256)
+  let sweep = 0
+  function show(on, listen, dt) {
+    lamp.material.color.set(on ? '#ff5a36' : '#3a1410')
+    if (!on) {
+      ctx.fillStyle = '#0b1410'; ctx.fillRect(0, 0, SCREEN, SCREEN)
+      ctx.fillStyle = 'rgba(190, 230, 200, 0.08)'; ctx.beginPath(); ctx.ellipse(30, 26, 20, 12, -0.5, 0, 7); ctx.fill()      // the room, in the glass
+      picture.needsUpdate = true
+      return
+    }
+    sweep += dt
+    ctx.fillStyle = 'rgba(6, 26, 14, 0.32)'; ctx.fillRect(0, 0, SCREEN, SCREEN)
+    ctx.strokeStyle = 'rgba(70, 150, 90, 0.25)'; ctx.lineWidth = 1
+    ctx.beginPath()
+    for (let i = 1; i < 4; i++) { ctx.moveTo(i * SCREEN / 4, 0); ctx.lineTo(i * SCREEN / 4, SCREEN); ctx.moveTo(0, i * SCREEN / 4); ctx.lineTo(SCREEN, i * SCREEN / 4) }
+    ctx.stroke()
+    const heard = listen?.(wave)
+    ctx.strokeStyle = '#8dffa6'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'
+    ctx.beginPath()
+    for (let i = 0; i < 64; i++) {
+      // With nothing coming in it idles: a slow wave, the way a scope left on does.
+      const v = heard ? (wave[i * 4] - 128) / 128 * 2.6 : Math.sin(i * 0.3 + sweep * 3) * 0.16 * Math.sin(sweep * 0.7 + i * 0.05)
+      ctx.lineTo(i * SCREEN / 63, SCREEN / 2 + Math.max(-1, Math.min(1, v)) * SCREEN * 0.36)
+    }
+    ctx.stroke()
+    picture.needsUpdate = true
+  }
+  show(false)
+  return { group, show, dispose() { picture.dispose() } }
+}
+
+// An enamel mug, the camping kind, full.
+function mug(lit) {
+  const group = new THREE.Group(), R = 1.9, TALL = 4
+  const enamel = lit(new THREE.MeshPhysicalMaterial({ color: '#e9e2cf', clearcoat: 0.7, clearcoatRoughness: 0.22 }))
+  const rim = lit(new THREE.MeshStandardMaterial({ color: '#2f4f7a' })), coffee = lit(new THREE.MeshStandardMaterial({ color: '#2a170d' }))
+  const side = [[0, 0], [R * 0.9, 0], [R, 0.3], [R, TALL]].map(p => new THREE.Vector2(...p))
+  group.add(solid(new THREE.LatheGeometry(side, 14).rotateX(UPRIGHT), enamel))
+  const lip = solid(new THREE.TorusGeometry(R, 0.13, 5, 14), rim)
+  lip.position.z = -TALL
+  const full = solid(new THREE.CircleGeometry(R - 0.08, 14), coffee)
+  full.position.z = -TALL + 0.35
+  full.rotation.x = Math.PI                                    // facing up
+  const handle = solid(new THREE.TorusGeometry(1, 0.24, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
+  handle.position.set(R - 0.1, 0, -TALL / 2)
+  group.add(lip, full, handle)
+  return { group, top: TALL }
+}
+
+// Steam: a few threads that waver as they climb and thin out to nothing.
+function steam() {
+  const uniforms = { uTime: { value: 0 }, uTint: { value: new THREE.Color('#fff6e6') }, uThick: { value: 0.3 } }
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, uniforms,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }`,
+    fragmentShader: /* glsl */`
+      uniform float uTime, uThick; uniform vec3 uTint; varying vec2 vUv;
+      float thread( float middle, float seed ) {
+        float up = vUv.y, sway = sin( up * 5. - uTime * ( .9 + seed * .3 ) + seed * 9. ) * .07 * up + sin( up * 11. - uTime * 1.7 + seed * 4. ) * .03 * up;
+        float wide = .035 + .09 * up;
+        float breaks = .55 + .45 * sin( up * 9. - uTime * 2.1 + seed * 6. );
+        return smoothstep( wide, 0., abs( vUv.x - middle - sway ) ) * breaks;
+      }
+      void main() {
+        float a = thread( .38, .2 ) + thread( .52, 1.1 ) + thread( .63, 2.3 );
+        a *= smoothstep( 0., .12, vUv.y ) * smoothstep( 1., .35, vUv.y );
+        gl_FragColor = vec4( uTint, min( a, 1. ) * uThick );
+      }`,
+  })
+  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), material)
+  wisps.renderOrder = 5
+  return { wisps, uniforms }
+}
+
+// stage: what takes the pointer. rayAt(event): the ray under it. wake(): draw a
+// frame. onSwitch(on): the radio was switched, by a click on it.
+export function onTop({ stage, scene, lit, rayAt, wake, onSwitch }) {
+  const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
+  const caster = new THREE.Raycaster()
+  wisps.position.set(0, 0.2, -cup.top - 4)
+  cup.group.add(wisps)
+  scene.add(set.group, cup.group)
+  let on = false, listen = null
+
+  const onRadio = e => {
+    const ray = rayAt(e)
+    caster.set(ray.origin, ray.direction)
+    return caster.intersectObject(set.group, true).length > 0
+  }
+  // A click, or a tap that did not turn into a scroll.
+  let down = null
+  stage.addEventListener('pointerdown', e => { down = !e.button && !e.target.closest('a, button') && onRadio(e) ? { x: e.clientX, y: e.clientY } : null }, true)
+  stage.addEventListener('pointerup', e => {
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10 && onRadio(e)) onSwitch(!on)
+    down = null
+  }, true)
+  stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') stage.classList.toggle('by-radio', onRadio(e)) })
+
+  return {
+    // Where on the fridge they go: x across, and `shelf`, the top of the fridge.
+    place({ radio: at, mug: by, shelf }) {
+      set.group.position.set(at, -2.2, shelf)
+      cup.group.position.set(by, -4.2, shelf)
+    },
+    // The radio is on or off. `hear(into)` fills an array with the sound being
+    // played and says whether there is any.
+    switch(to, hear = null) {
+      on = to
+      listen = hear
+      set.show(on, listen, 0)
+      wake(false)
+    },
+    get on() { return on },
+    // Moves the steam and the tube on. `dim` is for the night.
+    step(dt, { gentle, dim }) {
+      uniforms.uTime.value += dt * (gentle ? 0.5 : 1)
+      uniforms.uThick.value = dim ? 0.16 : 0.3
+      if (on) set.show(true, listen, dt)
+    },
+  }
+}
