@@ -1,21 +1,24 @@
-// What the radio on top of the fridge plays, made to sound like a small speaker
-// in a kitchen: no bass, not much treble, a little of the room coming back.
-// Nothing here is fetched or started until the radio is first switched on.
+// What the radio on top of the fridge sounds like: its music, made to sound like
+// a small speaker in a kitchen (no bass, not much treble, a little of the room
+// coming back), and the clicks of its switch and knobs.
+// Nothing here is fetched or started until the radio is first touched.
 //
 // The music is every file in ./music. See CREDITS.md there for where it is from.
 
 const TRACKS = Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))
-const LOUDEST = 0.2                           // quiet, as from across a room
+const LOUDEST = 0.5                           // with the knob all the way up. Still a radio across a room
+export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
-export const hasMusic = TRACKS.length > 0
+let made = null, loud = VOLUME, close = 1
+// How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
+const level = () => LOUDEST * loud ** 1.5 * (0.4 + 0.6 * close)
 
-let made = null
 function make() {
   const audio = new AudioContext(), player = new Audio()
   player.preload = 'auto'
-  let playing = Math.floor(Math.random() * TRACKS.length)
-  const cue = () => { player.src = TRACKS[playing % TRACKS.length] }
-  player.addEventListener('ended', () => { playing++; cue(); player.play() })
+  let station = Math.floor(Math.random() * TRACKS.length)
+  const cue = () => { if (TRACKS.length) player.src = TRACKS[((station % TRACKS.length) + TRACKS.length) % TRACKS.length] }
+  player.addEventListener('ended', () => { station++; cue(); player.play() })
   cue()
 
   // A two-inch speaker: nothing below 450 Hz, a honk around 1.8 kHz, gone by 3.6 kHz.
@@ -27,10 +30,12 @@ function make() {
   const drive = audio.createWaveShaper()
   drive.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.2) / Math.tanh(2.2))
   // The kitchen: a short burst of noise dying away stands in for its walls.
-  const room = audio.createConvolver(), echo = audio.createBuffer(2, audio.sampleRate * 0.45, audio.sampleRate)
+  const hiss = audio.createBuffer(1, audio.sampleRate * 0.45, audio.sampleRate), data = hiss.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const room = audio.createConvolver(), echo = audio.createBuffer(2, hiss.length, audio.sampleRate)
   for (let side = 0; side < 2; side++) {
-    const data = echo.getChannelData(side)
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3
+    const walls = echo.getChannelData(side)
+    for (let i = 0; i < walls.length; i++) walls[i] = (Math.random() * 2 - 1) * (1 - i / walls.length) ** 3
   }
   room.buffer = echo
   const wet = audio.createGain(), volume = audio.createGain(), scope = audio.createAnalyser()
@@ -43,23 +48,61 @@ function make() {
   drive.connect(volume)
   drive.connect(room).connect(wet).connect(volume)
   volume.connect(audio.destination)
-  return { audio, player, volume, scope }
+  return {
+    audio, player, volume, scope, hiss, speaker: low,
+    retune(by) { station += by; cue() },
+  }
+}
+const radio = () => (made ??= make())
+
+// A burst of noise through a filter, dying away: the stuff every click here is made of.
+function tick({ pitch, sharp = 1, lasts, loud: gain, into, after = 0 }) {
+  const { audio, hiss } = radio(), at = audio.currentTime + after
+  const noise = audio.createBufferSource(), tone = audio.createBiquadFilter(), fade = audio.createGain()
+  noise.buffer = hiss
+  tone.type = 'bandpass'; tone.frequency.value = pitch; tone.Q.value = sharp
+  fade.gain.setValueAtTime(gain, at)
+  fade.gain.exponentialRampToValueAtTime(0.0001, at + lasts)
+  noise.connect(tone).connect(fade).connect(into ?? audio.destination)
+  noise.start(at, Math.random() * 0.3, lasts + 0.02)
 }
 
 // Switches the music on or off. Call it from a click, or the browser will refuse.
 export function play(on) {
-  if (!hasMusic) return
-  made ??= make()
-  const { audio, player, volume } = made
-  if (on) {
-    audio.resume()
-    player.play().catch(error => console.error('The radio could not play.', error))
-  } else player.pause()
-  volume.gain.setTargetAtTime(on ? LOUDEST : 0, audio.currentTime, 0.08)
+  const { audio, player, volume } = radio()
+  audio.resume()
+  if (on && TRACKS.length) player.play().catch(error => console.error('The radio could not play.', error))
+  else player.pause()
+  volume.gain.setTargetAtTime(on ? level() : 0, audio.currentTime, 0.08)
+}
+// The switch itself: a rocker going over, with the thump of the case behind it.
+export function clunk(on) {
+  radio().audio.resume()
+  tick({ pitch: on ? 2600 : 2100, sharp: 1.2, lasts: 0.03, loud: 0.3 })
+  tick({ pitch: on ? 240 : 190, sharp: 3, lasts: 0.09, loud: 0.5, after: 0.004 })
+}
+// A knob going over a detent. `firm` is 0 to 1, and even 1 is barely there.
+export function click(firm) {
+  radio().audio.resume()
+  tick({ pitch: 3400, sharp: 2, lasts: 0.012, loud: 0.02 + 0.03 * firm })
+}
+// The volume knob, 0 to 1.
+export function volume(to) {
+  loud = to
+  if (made && !made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.05)
+}
+// The tuning knob: on by that many stations, through a moment of static.
+export function tune(by) {
+  const { player, speaker, retune } = radio(), on = !player.paused
+  retune(by)
+  if (!on) return
+  tick({ pitch: 1500, sharp: 0.4, lasts: 0.22, loud: 0.5, into: speaker })
+  player.play().catch(error => console.error('The radio could not play.', error))
 }
 // How near the listener is, 0 for the far end of the kitchen and 1 for right beside it.
 export function near(by) {
-  if (made && !made.player.paused) made.volume.gain.setTargetAtTime(LOUDEST * (0.4 + 0.6 * by), made.audio.currentTime, 0.3)
+  close = by
+  if (made && !made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.3)
 }
 // Fills `into` with the sound going out now. Returns whether there is any.
 export function hear(into) {
