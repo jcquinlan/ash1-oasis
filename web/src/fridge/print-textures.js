@@ -9,7 +9,7 @@ import { PHONE } from './device.js'
 const FILES = import.meta.glob('./photos/*', { eager: true, query: '?url', import: 'default' })
 
 const PX_PER_CM = PHONE ? 48 : 84                         // ps2.js shrinks the result further
-const PAPER = { instant: '#efede6', lustre: '#f3f0e8', glossy: '#f3f0e8', torn: '#f3f0e8' }
+const PAPER = { instant: '#efede6', lustre: '#f3f0e8', glossy: '#f3f0e8', postcard: '#f6f2e6', torn: '#f3f0e8' }
 
 function canvasOf(w, h) {
   const canvas = document.createElement('canvas')
