@@ -83,10 +83,13 @@ export function ps2({ sun, window, stove, themes }) {
           varying vec3 vLight; varying vec2 vBall; varying vec2 vEye;
           ${glitter ? `uniform sampler2D uGlitter; uniform float uFlakes;
           vec3 sparkle( vec2 uv ) {
-            vec2 flake = floor( uv * uFlakes );
+            vec2 at = uv * uFlakes, flake = floor( at );
             vec3 own = fract( sin( vec3( dot( flake, vec2( 127.1, 311.7 ) ), dot( flake, vec2( 269.5, 183.3 ) ), dot( flake, vec2( 419.2, 371.9 ) ) ) ) * 43758.5453 );
-            float flash = pow( .5 + .5 * sin( own.z * 6.2832 + dot( vEye, own.xy - .5 ) * 5. ), 80. );
-            return flash * mix( vec3( 1. ), .5 + .5 * cos( 6.2832 * ( own.x + vec3( 0., .33, .67 ) ) ), .6 );      // some white, some coloured
+            float flash = pow( .5 + .5 * sin( own.z * 6.2832 + dot( vEye, own.xy - .5 ) * 5. ), 30. );
+            // A four-point star somewhere in its square: two thin crossed rays and a bright middle, bigger the brighter it is.
+            vec2 q = abs( at - flake - .5 - ( own.xy - .5 ) * .3 ) / ( .35 + .65 * flash );
+            float star = exp( -q.x * 22. - q.y * 5. ) + exp( -q.y * 22. - q.x * 5. ) + exp( -dot( q, q ) * 90. );
+            return flash * min( star, 1. ) * mix( vec3( 1. ), .5 + .5 * cos( 6.2832 * ( own.x + vec3( 0., .33, .67 ) ) ), .35 );      // mostly white, a little colour
           }` : ''}
           ${INVERSE_DISTANCE}
           ${LEAVES}
@@ -118,7 +121,7 @@ export function ps2({ sun, window, stove, themes }) {
           ${shiny ? `vec3 shine = texture2D( uGloss, vBall ).rgb * uShine * mix( .5, 1., sunny );
             total = ${clear ? 'vec3( 1. )' : `total + shine * ${src.map ? '.12' : '.6'}`};` : ''}
           ${coated ? 'float glare = pow( .5 + .5 * sin( vBall.x ), 5. ); total += uShine * vec3( 1., .95, .86 ) * glare * mix( .1, .27, sunny );' : ''}
-          ${glitter ? 'total += sparkle( vMapUv ) * texture2D( uGlitter, vMapUv ).r * ( uShine + light ) * .9;' : ''}
+          ${glitter ? 'total += sparkle( vMapUv ) * texture2D( uGlitter, vMapUv ).r * ( uShine + light ) * .75;' : ''}
           ${shiny && clear ? 'diffuseColor.a = max( diffuseColor.a * .3, shine.r * shine.r * .8 );' : ''}`)
         .replace('#include <lights_fragment_maps>', '')
         .replace('#include <lights_fragment_end>', 'reflectedLight.directDiffuse = total;')
