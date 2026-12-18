@@ -32,6 +32,7 @@ const jsonLd = [
       if (document.documentElement.dataset.fridge === 'loading') delete document.documentElement.dataset.fridge
     }, 10000)
   </script>
+  <div id="fridge-loading" role="status"><span>Loading</span><i></i><i></i><i></i></div>
   <canvas id="desk" aria-hidden="true"></canvas>
   <div id="spacer"></div>
   <main id="stage" class={styles.page}>
@@ -39,6 +40,8 @@ const jsonLd = [
       <button id="put-back" type="button" hidden>Put everything back</button>
       <button id="theme-toggle" type="button">Light / dark</button>
     </div>
+    <!-- The radio on top of the fridge, for anyone not using a pointer. -->
+    <button id="radio-switch" type="button" aria-pressed="false">Radio</button>
     <h1 class={styles.name}>jamescq</h1>
     <div id="intro" class={styles.intro}>
       <p class={styles.tagline}>

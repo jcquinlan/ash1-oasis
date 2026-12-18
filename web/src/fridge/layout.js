@@ -39,9 +39,12 @@ const split = (prefix, from, places) => Object.fromEntries(Object.values(places)
 // `across` is how many centimetres of kitchen the window is wide, `margin` the
 // strip of room either side, and `fridge` the height of the lower door. The
 // freezer door takes up the window, or is `freezer` tall where that is given.
+// `attic` is how far the page scrolls up past that, to what is on top of the
+// fridge, and `onTop` where across the fridge those things are, as fractions of its width.
 export const LAYOUTS = {
   wide: {
-    across: 56, margin: 1.7, above: 1.7, fridge: 40, sideHandles: true,
+    across: 56, margin: 1.7, above: 1.7, attic: 17, fridge: 40, sideHandles: true,
+    onTop: { radio: 0.2, mug: 0.36 },
     name: { z: -8.6 }, letters: 0.63, text: -3.1,
     freezer: {
       // The words flank the name, clear of the line of text under it.
@@ -63,7 +66,8 @@ export const LAYOUTS = {
   // Held upright. One thumb wide, so two things side by side at most, with gaps
   // between rows.
   phone: {
-    across: 23, margin: 0.55, above: 3.2, fridge: 75, sideHandles: false, tallFreezer: 31.5,
+    across: 23, margin: 0.55, above: 3.2, attic: 17, fridge: 75, sideHandles: false, tallFreezer: 31.5,
+    onTop: { radio: 0.26, mug: -0.04 },
     name: { z: -12.3 }, letters: 0.5, text: -8.6,
     freezer: {
       ...scatter('word', 20, { x: -7.2, z: 2.5, columns: 4, dx: 4.8, dz: 2.6, tilt: 6 }),

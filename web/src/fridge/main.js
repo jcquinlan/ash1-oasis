@@ -8,6 +8,8 @@ import { buildLetter, buildMagnet } from './models.js'
 import { buildKitchen } from './kitchen.js'
 import { buildKnickknack } from './knickknacks.js'
 import { crayons } from './crayons.js'
+import { onTop } from './ontop.js'
+import * as sound from './radio-sound.js'
 import { Door } from './door.js'
 import { landingMark, lay } from './landing.js'
 import { PHONE } from './device.js'
@@ -153,13 +155,13 @@ function arrange() {
 const view = {}
 function measure() {
   const w = stage.clientWidth, h = stage.clientHeight
-  const { across, margin, above, fridge, sideHandles, tallFreezer } = layout()
+  const { across, margin, above, attic, fridge, sideHandles, tallFreezer } = layout()
   const half = Math.tan(camera.fov * Math.PI / 360), scale = w / across          // pixels per centimetre at the door
   const tall = tallFreezer ?? Math.max(26, Math.min(36, h / scale - above - 2.6))
   const below = 8.6                                // kick plate, and enough floor for the crayons
   Object.assign(view, {
     w, h, scale, far: h / scale / 2 / half, width: across - margin * 2,
-    top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above,
+    top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above - attic, attic,
   })
   spacer.style.height = `${(fridge + below - view.start) * scale}px`
 }
@@ -195,9 +197,32 @@ for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => {
 })
 document.documentElement.addEventListener('mouseleave', () => { pointer = null; leanTo(0) })
 
+// The page opens on the freezer door. Above that is the top of the fridge, a
+// scroll away. This is how far down the page the freezer is, in pixels.
+const home = () => view.attic * view.scale
+
+// On arriving, the view starts at the top of the fridge and settles down onto
+// the freezer door as the picture fades in. Centimetres still to go.
+const SETTLE = 3.2                                  // seconds
+const arrival = { left: 0, from: 0, since: 0 }
+function arrive() {
+  arrival.from = view.attic * (calm.matches ? 0.3 : 1)
+  arrival.left = arrival.from
+  arrival.since = 0
+  wake(false)
+}
+function settling(dt) {                             // returns whether it is still on its way
+  if (!arrival.left) return false
+  arrival.since += dt
+  const t = Math.min(1, arrival.since / SETTLE)
+  arrival.left = arrival.from * (1 - t) ** 3          // quick away, then a long slow stop
+  return t < 1
+}
+
 function lookDown() {
   const { far, start, scale, h } = view
-  const z = start + (Math.max(0, scrollY) + h / 2) / scale
+  const z = Math.max(start + h / 2 / scale, start + (Math.max(0, scrollY) + h / 2) / scale - arrival.left)
+  sound.near(1 - Math.min(1, Math.max(0, (z - view.top) / (view.bottom - view.top))))
   camera.position.set(lean.x, far, z - far * 0.03)      // eyes a touch above the middle
   camera.lookAt(lean.x * 0.25, 0, z)
   camera.updateMatrixWorld()
@@ -216,6 +241,8 @@ function furnish() {
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
   marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
+  const { radio, mug } = layout().onTop
+  upTop.place({ radio: view.width * radio, mug: view.width * mug, shelf: view.top - 0.3 })
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.
@@ -228,7 +255,9 @@ function refit() {
   door.arrange(Object.fromEntries(Object.entries(door.places()).map(([id, p]) => [id, { ...p, x: within(p.x, -side, side), z: within(p.z, top + 2, bottom - 2) }])))
 }
 function frame() {
+  const was = view.scale && scrollY / view.scale       // how far down the fridge, which a new size should not change
   measure()
+  if (was !== undefined && Math.abs(scrollY - was * view.scale) > 1) scrollTo(0, was * view.scale)
   const { w, h } = view
   screen.resize(w, h)
   canvas.style.cssText += `; top: 0; width: ${w}px; height: ${h}px`
@@ -315,7 +344,7 @@ function tick(now) {
   nudged = false
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
-  const swaying = leaning(dt)
+  const swaying = leaning(dt) | settling(dt)
   if (door.held && press) {
     // Carrying something to the edge of the window scrolls along with it.
     const { clientX, clientY } = press.at, edge = press.touch ? 56 : 80
@@ -328,18 +357,19 @@ function tick(now) {
   if (marks.step(dt)) stirred = true
   const moving = stirred && stir(dt)
   blow(dt, calm.matches)
+  upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark' })
   lookDown()
   const words = onScreen(0, 0, freezerZ(layout().text))
   intro.style.top = `${words.y}px`
   intro.style.left = `${words.x}px`
-  if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY)}px`      // it would cover things further down
+  if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY - home())}px`      // it would cover things further down
   screen.draw(scene, camera, stirred)
   stirred = moving || !!door.held || !!playing
   if (!stirred && !swaying && unsaved) {
     remember(door.places())
     unsaved = false
   }
-  running = stirred || swaying || now - woken < ALONE
+  running = stirred || swaying || upTop.on || now - woken < ALONE         // a radio left on keeps its tube lit
   if (running) requestAnimationFrame(tick)
 }
 // Moves everything on by a moment. Returns whether anything is still moving.
@@ -521,6 +551,16 @@ phone.addEventListener('change', () => {
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
 
+// ─── On top of the fridge ───────────────────────────────────────────────────
+const radioSwitch = document.getElementById('radio-switch')
+function switchRadio(on) {
+  sound.play(on)
+  upTop.switch(on, sound.hear)
+  radioSwitch.setAttribute('aria-pressed', on)
+}
+const upTop = onTop({ stage, scene, lit, rayAt, wake, onSwitch: switchRadio })
+radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
+
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
 const waxRay = new THREE.Raycaster()
 const marks = crayons({
@@ -547,4 +587,7 @@ arrange()
 dress(warm)
 new ResizeObserver(frame).observe(stage)
 frame()
+history.scrollRestoration = 'manual'               // it always opens on the freezer door
+scrollTo(0, home())
+arrive()
 document.documentElement.dataset.fridge = 'on'

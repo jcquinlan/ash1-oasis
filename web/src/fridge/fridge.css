@@ -2,7 +2,7 @@
    attribute none of this applies, and the plain page in HomePage.module.css
    shows instead. */
 
-#desk, #spacer, #about-fridge { display: none; }
+#desk, #spacer, #about-fridge, #fridge-loading, #radio-switch { display: none; }
 
 html[data-fridge] { background: #d9c39a; }
 html[data-fridge][data-theme="dark"] { background: #2b3547; }
@@ -18,7 +18,28 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 }
 [data-fridge] #stage.holding { cursor: grabbing !important; }
 
-[data-fridge] #desk, [data-fridge] #stage { transition: opacity 400ms ease; }
+/* The picture comes up slowly, while main.js lowers the view onto the freezer door. */
+[data-fridge] #desk, [data-fridge] #stage { transition: opacity 1600ms ease-out; }
+
+/* While it loads: three magnets, bobbing. Not shown if loading is quick. */
+[data-fridge] #fridge-loading {
+  display: flex; position: fixed; inset: 0; z-index: 2; align-items: center; justify-content: center; gap: 0.625rem;
+  pointer-events: none; opacity: 0; transition: opacity 300ms ease;
+}
+[data-fridge="loading"] #fridge-loading { opacity: 1; transition-delay: 250ms; }
+#fridge-loading span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#fridge-loading i { width: 0.875rem; height: 0.875rem; border-radius: 50%; background: #c8452f; box-shadow: 0 2px 0 rgba(46, 28, 14, 0.25); animation: fridge-loading 900ms ease-in-out infinite; }
+#fridge-loading i:nth-of-type(2) { background: #e9b82c; animation-delay: 150ms; }
+#fridge-loading i:nth-of-type(3) { background: #2f6fa8; animation-delay: 300ms; }
+@keyframes fridge-loading { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -0.625rem; } }
+
+[data-fridge] #stage.by-radio { cursor: pointer !important; }
+/* Only seen when a keyboard reaches it. */
+[data-fridge] #radio-switch {
+  display: block; position: absolute; left: 1.25rem; top: 1rem; z-index: 1; font-size: 0.8125rem; line-height: 1.2; padding: 0.25rem 0.625rem;
+  border-radius: 4px; color: #f6e9cf; background: rgba(46, 28, 14, 0.72); opacity: 0; pointer-events: none;
+}
+[data-fridge] #radio-switch:focus-visible { opacity: 1; pointer-events: auto; }
 [data-fridge="loading"] #desk, [data-fridge="loading"] #stage { opacity: 0; }
 
 /* Said by the scene itself, so only read out. */
@@ -104,5 +125,6 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
   [data-fridge] #intro p, [data-fridge] #intro nav { font-size: 0.8125rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-fridge] #desk, [data-fridge] #stage { transition: none; }
+  [data-fridge] #desk, [data-fridge] #stage { transition-duration: 600ms; }
+  @keyframes fridge-loading { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.35; } }
 }
