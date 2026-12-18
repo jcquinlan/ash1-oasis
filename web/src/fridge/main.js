@@ -552,6 +552,7 @@ stage.addEventListener('click', e => {
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
 
+const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
 const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
@@ -567,8 +568,8 @@ const marks = crayons({
   },
   surface(id) {
     const photo = photos.find(p => p.id === id), t = thing(id), it = door.items.get(id)
-    if (photo) return { map: photo.mesh.material[0].map, width: photo.sheet.width, height: photo.sheet.height }
-    return t && { object: t.object, width: it.width, height: it.height, thickness: it.thickness, order: () => t.parts[0].renderOrder }
+    if (photo) return { map: photo.mesh.material[0].map, width: photo.sheet.width, height: photo.sheet.height, feel: COATED.includes(PRINTS.find(p => p.id === id).kind) ? 'gloss' : 'paper' }
+    return t && { feel: id === 'note' ? 'paper' : 'plastic', object: t.object, width: it.width, height: it.height, thickness: it.thickness, order: () => t.parts[0].renderOrder }
   },
 })
 
