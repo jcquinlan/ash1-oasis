@@ -287,7 +287,7 @@ function dress(power = 1) {
 
 // ─── Googly eyes ────────────────────────────────────────────────────────────
 // An eye watches the mouse, or a finger moving something, while it is close by.
-const NOTICE = 13                                   // cm
+const NOTICE = 6.5                                   // cm
 let pointer = null                                  // where it is in the window
 const seen = new Map()                              // what each eye was last watching
 function watch() {                                  // returns whether an eye has something new to look at
