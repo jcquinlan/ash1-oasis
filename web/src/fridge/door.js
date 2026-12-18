@@ -87,9 +87,13 @@ export class Door extends Pile {
 
   drape() {
     const out = this.order.map(id => this.items.get(id)).filter(it => !this.inHand(it))
-    out.forEach((it, n) => { if (it.sheet) pinDown(it, out.slice(n + 1).filter(o => o.on?.it !== it)) })
+    const pressed = this.tip && this.items.get(this.tip.id)
+    out.forEach((it, n) => { if (it.sheet) pinDown(it, out.slice(n + 1).filter(o => o.on?.it !== it), it === pressed ? this.tip : null) })
     super.drape()
   }
+
+  // Something narrow, a crayon's tip, pushes on a sheet at x, z from its middle. No id: it has lifted off.
+  press(id, x, z) { this.tip = id === undefined ? null : { id, x, z } }
 
   pick(ray, missed = () => false) {
     const at = level => {
@@ -255,8 +259,8 @@ export class Door extends Pile {
 }
 
 // Paper is flat under every magnet on it, its own or one dropped on top, and
-// lifts off the door further from them.
-function pinDown(it, above) {
+// lifts off the door further from them. It is flat under a tip pressing on it too.
+function pinDown(it, above, press) {
   const { sheet, magnet } = it
   const pins = [magnet.relief.feet.map(([x, z]) => [x + magnet.x, z + magnet.z])]
   for (const b of above) {
@@ -267,6 +271,7 @@ function pinDown(it, above) {
     if (feet.length) pins.push(feet)
   }
   it.pins = pins.length
+  if (press) pins.push([[press.x, press.z]])
   const key = pins.map(p => `${p.length}:${p[0][0].toFixed(2)},${p[0][1].toFixed(2)},${p.at(-1)[0].toFixed(2)}`).join('|')
   if (key === it.pinKey) return
   it.pinKey = key

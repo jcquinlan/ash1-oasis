@@ -556,6 +556,7 @@ const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
   onChange: () => { putBack.hidden = false },
+  press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
   rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),
   // What a ray hits on the door, and how far its front is from the door there.
   pick(ray) {
