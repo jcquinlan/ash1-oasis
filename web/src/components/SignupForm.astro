@@ -1,7 +1,5 @@
 ---
 // Mailing list signup. The form posts to the API, which holds the Buttondown key.
-// It tells the fridge what is happening with a 'signup' event, because there the
-// words are printed on a notepad. See src/fridge/main.js.
 import styles from '../styles/HomePage.module.css'
 ---
 <form id="signup" class={styles.signup}>
@@ -40,16 +38,12 @@ import styles from '../styles/HomePage.module.css'
   const error = document.querySelector<HTMLElement>('#signup-error')!
   const done = document.querySelector<HTMLElement>('#signup-done')!
 
-  const tell = (state: 'sending' | 'failed' | 'done', message?: string) =>
-    form.dispatchEvent(new CustomEvent('signup', { detail: { state, message } }))
-
   form.addEventListener('submit', async e => {
     e.preventDefault()
     const { email, website } = Object.fromEntries(new FormData(form))
     button.disabled = true
     button.textContent = 'Joining…'
     error.hidden = true
-    tell('sending')
     // Analytics events never include the email address.
     track('signup_submitted')
     // HTTP status of a rejected signup, or 'network' if the request itself failed.
@@ -67,12 +61,10 @@ import styles from '../styles/HomePage.module.css'
       }
       form.hidden = true
       done.hidden = false
-      tell('done', done.textContent!.trim())
       track('signup_succeeded')
     } catch (err) {
       error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
       error.hidden = false
-      tell('failed', error.textContent!)
       button.disabled = false
       button.textContent = 'Join the list'
       track('signup_failed', { status: failure })

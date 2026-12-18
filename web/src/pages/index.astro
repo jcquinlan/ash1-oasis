@@ -1,7 +1,7 @@
 ---
 // Home is a fridge door you can play with, drawn by src/fridge. Underneath is an
-// ordinary page with the same words, links and form. Visitors get that one if
-// the fridge cannot be drawn.
+// ordinary page. Its words, links and signup form show over the fridge too, and
+// are all there is if the fridge cannot be drawn.
 import BaseLayout from '../layouts/BaseLayout.astro'
 import SignupForm from '../components/SignupForm.astro'
 import { SITE, PERSON } from '../lib/site'
@@ -48,9 +48,9 @@ const jsonLd = [
         <a href="/blog">Blog</a>
         {SITE.links.map(link => <a href={link.href}>{link.label} ↗</a>)}
       </nav>
+      <SignupForm />
     </div>
     <p id="about-fridge">A fridge door covered in photos, letter magnets and knick-knacks you can pick up and play with.</p>
-    <SignupForm />
   </main>
   <script>
     document.querySelector('#theme-toggle')!.addEventListener('click', () => {

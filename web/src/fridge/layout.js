@@ -43,14 +43,14 @@ export const LAYOUTS = {
   wide: {
     across: 56, margin: 1.7, above: 1.7, fridge: 40, sideHandles: true,
     name: { z: -8.6 }, letters: 0.63, text: -3.1,
-    note: { x: 12.4, z: 6.9, w: 13.4, h: 10.4 },
     freezer: {
       // The words flank the name, clear of the line of text under it.
       ...split('word', 0, scatter('l', 12, { x: -23.4, z: -12.6, columns: 3, dx: 4.9, dz: 2.5, tilt: 7 })),
       ...split('word', 12, scatter('r', 8, { x: 13.6, z: -12.4, columns: 2, dx: 5, dz: 2.5, tilt: 7 })),
-      laugh:   { x: -11.2, z: 6.6, r: 3 },
-      wedding: { x: -0.4, z: 6.2, r: -2 },
-      'eye-0': { x: -21.4, z: 7.4, r: 0 }, 'eye-1': { x: -18.6, z: 7.7, r: 0 },
+      // The photos leave the middle clear for the signup form under the links.
+      laugh:   { x: -13.2, z: 6.6, r: 3 },
+      wedding: { x: 12.8, z: 6.2, r: -2 },
+      'eye-0': { x: -1.5, z: 9.4, r: 0 }, 'eye-1': { x: 1.3, z: 9.7, r: 0 },
     },
     places: {
       ferris:  { x: -16.4, z: 9.6,  r: 2.5 },
@@ -61,13 +61,12 @@ export const LAYOUTS = {
     },
   },
   // Held upright. One thumb wide, so two things side by side at most, with gaps
-  // between rows, and the signup pad before anyone has to go looking for it.
+  // between rows.
   phone: {
     across: 23, margin: 0.55, above: 3.2, fridge: 75, sideHandles: false, tallFreezer: 31.5,
     name: { z: -12.3 }, letters: 0.5, text: -8.6,
-    note: { x: 0, z: 32.2, w: 19.4, h: 10.6 },
     freezer: {
-      ...scatter('word', 20, { x: -7.2, z: 0.6, columns: 4, dx: 4.8, dz: 2.6, tilt: 6 }),
+      ...scatter('word', 20, { x: -7.2, z: 2.5, columns: 4, dx: 4.8, dz: 2.6, tilt: 6 }),
     },
     places: {
       wedding: { x: -4.5, z: 8.7,  r: -2 },

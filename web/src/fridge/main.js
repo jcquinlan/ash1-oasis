@@ -19,7 +19,6 @@ const STORE_KEY = 'fridge-v4'                       // the doors are shorter tha
 const canvas = document.getElementById('desk')
 const stage = document.getElementById('stage')
 const intro = document.getElementById('intro')
-const form = document.getElementById('signup')
 const corner = document.getElementById('corner')
 const putBack = document.getElementById('put-back')
 const spacer = document.getElementById('spacer')
@@ -53,16 +52,16 @@ for (const p of photos) {
   p.parts = [p.mesh, built.mesh]
   scene.add(built.mesh)
 }
-// The pad, the timer and the plates are lettered in the page's font.
+// The timer and the plates are lettered in the page's font.
 await Promise.all(['400', '500', '600', '700'].map(w => document.fonts.load(`${w} 16px Inter`))).catch(() => {})
 // Too slow: the visitor has been given the plain page by now, so leave it alone.
 if (document.documentElement.dataset.fridge !== 'loading') throw new Error('The fridge took too long to load')
 
-// The letter magnets and the signup pad are sized by the layout, so a phone
-// and a desktop each get their own.
+// The letter magnets are sized by the layout, so a phone and a desktop each
+// get their own.
 function buildThings() {
-  const { letters, note } = layout()
-  return [{ id: 'note', kind: 'note', ...note }, ...THINGS].map(spec => {
+  const { letters } = layout()
+  return THINGS.map(spec => {
     const built = spec.kind === 'letter'
       ? buildLetter({ ...spec, size: letters }, lit)
       : buildKnickknack(spec, lit)
@@ -106,7 +105,7 @@ function markHeld(id) {
 
 // ─── Arrangement ────────────────────────────────────────────────────────────
 function startingPlaces() {
-  const { places, freezer, name, letters, note } = layout()
+  const { places, freezer, name, letters } = layout()
   const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * letters
   const total = row.reduce((sum, l) => sum + l.width + gap, -gap)
   let x = -total / 2
@@ -116,8 +115,7 @@ function startingPlaces() {
     return [l.id, place]
   })
   const up = Object.fromEntries(Object.entries(freezer).map(([id, p]) => [id, { ...p, z: freezerZ(p.z) }]))
-  const pad = { x: note.x, z: phone.matches ? note.z : freezerZ(note.z), r: -1.5 }
-  const all = { note: pad, ...up, ...places, ...Object.fromEntries(word) }
+  const all = { ...up, ...places, ...Object.fromEntries(word) }
   return Object.fromEntries(Object.entries(all).filter(([id]) => thing(id) || PRINTS.some(p => p.id === id)))
 }
 let saved = {}
@@ -250,30 +248,10 @@ function onScreen(x, y, z) {
 }
 
 // ─── The signup form ────────────────────────────────────────────────────────
-// The real fields ride along on top of the pad, see-through until typed in.
-const field = document.getElementById('signup-email'), join = form.querySelector('button')
-function placeForm() {
-  const { width, height, thickness, fields } = thing('note'), it = door.items.get('note')
-  const corner = (x, z) => { const p = toWorld(it, x, z); return onScreen(p.x, it.y + thickness, p.z) }
-  const a = corner(-width / 2, -height / 2), b = corner(width / 2, -height / 2)
-  const cm = Math.hypot(b.x - a.x, b.y - a.y) / width
-  form.style.cssText = `left: ${a.x}px; top: ${a.y}px; rotate: ${Math.atan2(b.y - a.y, b.x - a.x)}rad; --cm: ${cm}px`
-  for (const [el, f] of [[field, fields.input], [join, fields.button]]) {
-    el.style.cssText = `left: ${f.x * cm}px; top: ${f.y * cm}px; width: ${f.w * cm}px; height: ${f.h * cm}px`
-  }
-}
-// What SignupForm.astro says is happening is printed on the pad.
-let status = {}
-const reprint = () => { thing('note').write({ ...status, value: field.value, typing: document.activeElement === field }); wake() }
-form.addEventListener('signup', e => { status = e.detail; reprint() })
-field.addEventListener('focus', () => {
-  door.raise('note')
-  unsaved ||= !!saved[shape()]                     // it is now on top of the pile, which is part of the arrangement
-  reprint()
-  reveal()
-})
+const field = document.getElementById('signup-email')
+field.addEventListener('focus', reveal)
 // Tabbing to the field, or a phone's keyboard opening over it, has to bring it
-// into view, since it is not really on the page.
+// into view, since it rides on the scene and not on the page.
 function reveal() {
   if (document.activeElement !== field) return
   const { offsetTop: top, height } = visualViewport, y = field.getBoundingClientRect().top
@@ -281,7 +259,6 @@ function reveal() {
 }
 visualViewport.addEventListener('resize', reveal)
 addEventListener('scroll', () => wake(false), { passive: true })
-field.addEventListener('blur', reprint)
 
 function dress(power = 1) {
   setLights(theme(), power)
@@ -356,7 +333,6 @@ function tick(now) {
   intro.style.top = `${words.y}px`
   intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY)}px`      // it would cover things further down
-  placeForm()
   screen.draw(scene, camera, stirred)
   stirred = moving || !!door.held || !!playing
   if (!stirred && !swaying && unsaved) {
@@ -407,13 +383,11 @@ function rayAt(e) {
 const thing = id => things.find(t => t.id === id)
 let playing = null                                  // a thing using the finger itself: a pen, a dial
 let press = null                                    // where and when the finger went down
-// Typing and pressing Join belong to the form, unless something is lying over it.
-const usingForm = (e, hit) => hit?.id === 'note' && (e.target === field || e.target === join)
 stage.addEventListener('pointerdown', e => {
-  if (e.button || press || waiting || e.target.closest('a, #corner, #crayon-bar')) return
+  if (e.button || press || waiting || e.target.closest('a, #signup, #corner, #crayon-bar')) return
   const hit = door.pick(rayAt(e))
   if (!hit && e.pointerType !== 'mouse') pulling = { id: e.pointerId, x: e.clientX }
-  if (!hit || usingForm(e, hit)) return
+  if (!hit) return
   if (e.pointerType === 'mouse') {
     e.preventDefault()
     pickUp(hit, e)
@@ -542,13 +516,8 @@ phone.addEventListener('change', () => {
   marks.putDown()
   measure()
   arrange()
-  reprint()
   frame()
 })
-// A tap on something lying over the button must not press the button.
-stage.addEventListener('click', e => {
-  if (e.target === join && e.detail && door.pick(rayAt(e))?.id !== 'note') e.preventDefault()
-}, true)
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
 
@@ -569,7 +538,7 @@ const marks = crayons({
   surface(id) {
     const photo = photos.find(p => p.id === id), t = thing(id), it = door.items.get(id)
     if (photo) return { map: photo.mesh.material[0].map, width: photo.sheet.width, height: photo.sheet.height, feel: COATED.includes(PRINTS.find(p => p.id === id).kind) ? 'gloss' : 'paper' }
-    return t && { feel: id === 'note' ? 'paper' : 'plastic', object: t.object, width: it.width, height: it.height, thickness: it.thickness, order: () => t.parts[0].renderOrder }
+    return t && { feel: 'plastic', object: t.object, width: it.width, height: it.height, thickness: it.thickness, order: () => t.parts[0].renderOrder }
   },
 })
 
