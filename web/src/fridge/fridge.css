@@ -53,6 +53,29 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 [data-fridge][data-theme="dark"] #signup-email:focus { color: #0d0b10; caret-color: #0d0b10; }
 [data-fridge] #signup-email::placeholder { color: transparent; }
 
+/* A crayon is in the hand. crayons.js sets --crayon and builds the bar. */
+[data-fridge] #stage.crayon, [data-fridge] #stage.crayon * { cursor: var(--crayon) !important; }
+[data-fridge] #stage.crayon { touch-action: none; }
+[data-fridge] #stage.by-crayons { cursor: pointer !important; }
+#stage.crayon #fridge-hint { display: none; }
+#crayon-bar {
+  position: absolute; left: 50%; bottom: calc(100lvh - 100svh + 1.25rem); translate: -50% 0; z-index: 2; width: max-content; max-width: 94%;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.625rem; border-radius: 99px;
+  font-size: 0.8125rem; line-height: 1.2; color: #f6e9cf; background: rgba(46, 28, 14, 0.9);
+}
+#crayon-bar[hidden] { display: none; }
+#crayon-bar button { cursor: pointer !important; font: inherit; border: 0; }
+#crayon-bar button:not(.done) { width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+#crayon-bar button[aria-pressed="true"] { border-color: #f6e9cf; }
+#crayon-bar span { padding: 0 0.25rem; }
+#crayon-bar .done { padding: 0.4375rem 0.875rem; border-radius: 99px; font-weight: 600; color: #2e1c0e; background: #f6e9cf; }
+@media (max-width: 700px) {
+  #crayon-bar { gap: 0.375rem; }
+  #crayon-bar button:not(.done) { width: 2.25rem; height: 2.25rem; }
+  #crayon-bar .done { padding: 0.6875rem 1rem; }
+  #crayon-bar span { display: none; }
+}
+
 /* Shown until the first thing is picked up. */
 #fridge-hint {
   position: absolute; left: 50%; bottom: calc(100lvh - 100svh + 1.25rem); translate: -50% 0; width: max-content; max-width: 90%;

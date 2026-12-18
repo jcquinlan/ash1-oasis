@@ -7,6 +7,7 @@ import { LAYOUTS, THINGS, MAGNETS } from './layout.js'
 import { buildLetter, buildMagnet } from './models.js'
 import { buildKitchen } from './kitchen.js'
 import { buildKnickknack } from './knickknacks.js'
+import { crayons } from './crayons.js'
 import { Door } from './door.js'
 import { landingMark, lay } from './landing.js'
 import { PHONE } from './device.js'
@@ -125,7 +126,7 @@ function store() { try { localStorage.setItem(STORE_KEY, JSON.stringify(saved)) 
 function remember(places) {
   if (places) saved[shape()] = places
   else delete saved[shape()]
-  putBack.hidden = !places
+  putBack.hidden = !places && !marks.drawn()
   store()
 }
 function arrange() {
@@ -141,7 +142,8 @@ function arrange() {
   door.arrange(kept ?? start)
   for (const t of [...photos, ...things]) for (const part of t.parts) part.visible = !door.items.get(t.id).away
   markHeld(null)
-  putBack.hidden = !complete
+  marks.spread(shape(), { across: layout().across, top: phone.matches ? -37 : -41, bottom: layout().fridge + 10 })
+  putBack.hidden = !complete && !marks.drawn()
   if (import.meta.env.DEV) window.photoDesk = { pile: door, camera, scene, renderer, wake }      // for poking at it
 }
 
@@ -156,7 +158,7 @@ function measure() {
   const { across, margin, above, fridge, sideHandles, tallFreezer } = layout()
   const half = Math.tan(camera.fov * Math.PI / 360), scale = w / across          // pixels per centimetre at the door
   const tall = tallFreezer ?? Math.max(26, Math.min(36, h / scale - above - 2.6))
-  const below = 6.4                                // kick plate and a bit of floor
+  const below = 8.6                                // kick plate, and enough floor for the crayons
   Object.assign(view, {
     w, h, scale, far: h / scale / 2 / half, width: across - margin * 2,
     top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above,
@@ -215,6 +217,7 @@ function furnish() {
   }
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
+  marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.
@@ -283,6 +286,7 @@ field.addEventListener('blur', reprint)
 function dress(power = 1) {
   setLights(theme(), power)
   screen.glow(THEMES[theme()].glow)
+  marks.brighten(theme() === 'dark' ? 2.4 : 1)
 }
 
 // ─── Googly eyes ────────────────────────────────────────────────────────────
@@ -405,7 +409,7 @@ let press = null                                    // where and when the finger
 // Typing and pressing Join belong to the form, unless something is lying over it.
 const usingForm = (e, hit) => hit?.id === 'note' && (e.target === field || e.target === join)
 stage.addEventListener('pointerdown', e => {
-  if (e.button || press || waiting || e.target.closest('a, #corner')) return
+  if (e.button || press || waiting || e.target.closest('a, #corner, #crayon-bar')) return
   const hit = door.pick(rayAt(e))
   if (!hit && e.pointerType !== 'mouse') pulling = { id: e.pointerId, x: e.clientX }
   if (!hit || usingForm(e, hit)) return
@@ -520,6 +524,7 @@ putBack.addEventListener('click', () => {
   markHeld(null)
   if (calm.matches) door.arrange(startingPlaces())
   else door.glideTo(startingPlaces())
+  marks.wipe()
   remember(null)
   wake()
 })
@@ -533,6 +538,7 @@ phone.addEventListener('change', () => {
   playing = press = null
   unsaved = false
   stage.classList.remove('holding')
+  marks.putDown()
   measure()
   arrange()
   reprint()
@@ -544,6 +550,8 @@ stage.addEventListener('click', e => {
 }, true)
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
+
+const marks = crayons({ stage, scene, lit, rayAt, wake, onChange: () => { putBack.hidden = false } })
 
 measure()
 arrange()
