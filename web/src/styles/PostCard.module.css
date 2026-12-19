@@ -1,41 +1,58 @@
+/* One post in the list: its date in a column of its own, then title and
+   opening words. The title is the real link; it is stretched over the whole
+   row so the row can be clicked anywhere. */
 .card {
-  padding: var(--space-5) 0;
-  border-bottom: 1px solid var(--border-base);
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
+  position: relative;
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  column-gap: 1.5rem;
+  padding: 1.5rem 0;
+  border-top: 1.5px solid var(--rule);
 }
 
-.card:last-child {
-  border-bottom: none;
-}
-
-.card:hover {
-  opacity: 0.8;
+.date {
+  grid-row: span 2;
+  padding-top: 0.2rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
 }
 
 .title {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  color: var(--fg-base);
-  line-height: var(--leading-tight);
-  margin: 0 0 var(--space-2) 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 0.5rem;
+  text-wrap: balance;
+}
+
+.title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.title a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.card:hover .title {
+  color: var(--link);
 }
 
 .excerpt {
-  font-size: var(--text-base);
-  color: var(--fg-muted);
-  line-height: var(--leading-relaxed);
-  margin: 0 0 var(--space-3) 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--quiet);
 }
 
-.meta {
-  font-size: var(--text-sm);
-  color: var(--fg-subtle);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+@media (max-width: 640px) {
+  .card {
+    display: block;
+  }
 
-.dot {
-  font-size: var(--text-xs);
+  .date {
+    display: block;
+    padding: 0 0 0.4rem;
+  }
 }

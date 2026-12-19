@@ -1,6 +1,7 @@
 ---
 import PageLayout from '../../layouts/PageLayout.astro'
 import PostBody from '../../components/PostBody'
+import SignupForm from '../../components/SignupForm.astro'
 import { getPost, formatDate } from '../../lib/api'
 import { PERSON } from '../../lib/site'
 import styles from '../../styles/BlogPostPage.module.css'
@@ -33,14 +34,13 @@ const jsonLd = {
   modifiedTime={post.updated_at}
   jsonLd={jsonLd}
 >
-  <article class={styles.page}>
-    <a href="/blog" class={styles.backLink}>&larr; Back to blog</a>
+  <article>
+    <a href="/blog" class={styles.backLink}>&larr; Blog</a>
 
     <header class={styles.header}>
       <h1 class={styles.title}>{post.title}</h1>
       <div class={styles.meta}>
         <time datetime={post.published_at}>{formatDate(post.published_at)}</time>
-        <span class={styles.dot}>&middot;</span>
         <span>{post.reading_time} min read</span>
       </div>
     </header>
@@ -50,6 +50,11 @@ const jsonLd = {
     </div>
     <div id="post-end" data-slug={post.slug}></div>
   </article>
+
+  <aside class={styles.signup}>
+    <p>Get an email when I post something new.</p>
+    <SignupForm />
+  </aside>
 </PageLayout>
 
 <script>

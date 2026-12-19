@@ -32,8 +32,11 @@ export function buildMagnet({ kind, color }, lit) {
 }
 
 export function buildLetter({ char, color, size = 1 }, lit) {
-  const { geometry, width, height, thickness, middle } = letterGeometry(char)
-  const mesh = solid(geometry, plastic(lit, color))
+  const { card, print, width, height, thickness, middle } = letterGeometry(char)
+  const mesh = solid(card, plastic(lit, '#f6f2e6'))
+  const face = solid(print, plastic(lit, color))
+  face.castShadow = false                        // the card under it casts the same shadow
+  mesh.add(face)
   mesh.scale.setScalar(size)
   return { mesh, width: width * size, height: height * size, thickness: thickness * size, middle: middle * size }
 }
