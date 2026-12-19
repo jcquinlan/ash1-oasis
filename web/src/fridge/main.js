@@ -131,6 +131,8 @@ function remember(places) {
 }
 function arrange() {
   seen.clear()
+  Object.assign(over, { meshes: null, key: null, shown: 0 })      // what the line was around is about to be rebuilt
+  screen.outline(0, [])
   for (const t of things) scene.remove(t.object)
   things = buildThings()
   for (const t of things) scene.add(t.object)
@@ -298,6 +300,45 @@ function dress(power = 1) {
   marks.brighten(theme() === 'dark' ? 2.4 : 1)
 }
 
+// ─── What the mouse is over ─────────────────────────────────────────────────
+// Anything that answers a click gets a thin white line around it while the
+// mouse is on it. The line comes and goes quickly, and it is faint.
+const SHOWN = 0.75                                  // how strong the line gets, 0 to 1
+const over = { meshes: null, key: null, shown: 0 }
+function whatIsUnder(e) {
+  if (door.held || press || e.target.closest?.('a, button, input, #crayon-bar')) return null
+  const crayon = marks.under(e)
+  if (crayon) return { key: crayon[0], meshes: crayon }
+  if (marks.out) return null                          // with a crayon in the hand, everything else is something to draw on
+  const radio = upTop.under(e)
+  if (radio) return { key: radio[0], meshes: radio }
+  const id = door.pick(rayAt(e))?.id, it = id && (photos.find(p => p.id === id) ?? thing(id))
+  return it ? { key: id, meshes: it.parts } : null
+}
+function pointAt(e) {
+  const now = e && whatIsUnder(e)
+  if ((now?.key ?? null) === over.key) return
+  over.key = now?.key ?? null
+  if (now) {                                          // a new thing starts from nothing. The old one fades where it is
+    over.meshes = now.meshes
+    over.shown = 0
+    screen.outline(0, now.meshes)
+  }
+  wake(false)
+}
+function fading(dt) {                                // returns whether the line is still coming or going
+  const goal = over.key === null ? 0 : SHOWN
+  if (over.shown === goal) return false
+  over.shown += (goal - over.shown) * (1 - Math.exp(-dt * 16))
+  if (Math.abs(goal - over.shown) < 0.01) over.shown = goal
+  screen.outlineStrength(0, over.shown)
+  if (!over.shown) { over.meshes = null; screen.outline(0, []) }
+  return true
+}
+stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointAt(e) })
+stage.addEventListener('pointerdown', () => pointAt(null))
+document.documentElement.addEventListener('mouseleave', () => pointAt(null))
+
 // ─── Googly eyes ────────────────────────────────────────────────────────────
 // An eye watches the mouse, or a finger moving something, while it is close by.
 const NOTICE = 6.5                                   // cm
@@ -347,7 +388,7 @@ function tick(now) {
   nudged = false
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
-  const swaying = leaning(dt) | settling(dt)
+  const swaying = leaning(dt) | settling(dt) | fading(dt)
   if (door.held && press) {
     // Carrying something to the edge of the window scrolls along with it.
     const { clientX, clientY } = press.at, edge = press.touch ? 56 : 80
@@ -585,6 +626,7 @@ const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
   onChange: () => { putBack.hidden = false },
+  onTake: meshes => { screen.outline(1, meshes); screen.outlineStrength(1, 0.75); wake(false) },
   onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
   rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),

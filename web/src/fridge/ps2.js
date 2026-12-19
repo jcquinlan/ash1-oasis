@@ -200,14 +200,63 @@ export function ps2Screen(renderer) {
   stage.add(quad)
   const run = (material, to) => { quad.material = material; renderer.setRenderTarget(to); renderer.render(stage, eye) }
 
+  // ─── Outlines ─────────────────────────────────────────────────────────────
+  // A thin white line around whatever the mouse is over, and around a thing
+  // that is selected. The things are drawn flat into a small picture of their
+  // own, red for the first kind and green for the second, and the line is put
+  // wherever that picture goes from empty to full.
+  const WIDE = 1.5                              // the line, in page pixels
+  const mask = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })
+  const flat = ['#ff0000', '#00ff00'].map(color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }))
+  const edge = pass(/* glsl */`
+    varying vec2 vUv; uniform sampler2D tMask; uniform vec2 uReach; uniform vec2 uStrength;
+    void main() {
+      vec2 here = texture2D( tMask, vUv ).rg, near = vec2( 0. );
+      for ( int i = 0; i < 8; i ++ ) {
+        float a = float( i ) * .7853982;
+        near = max( near, texture2D( tMask, vUv + vec2( cos( a ), sin( a ) ) * uReach ).rg );
+      }
+      vec2 line = clamp( near - here, 0., 1. ) * uStrength;
+      gl_FragColor = vec4( 1., 1., 1., max( line.r, line.g ) );
+    }`, { tMask: { value: mask.texture }, uReach: { value: new THREE.Vector2() }, uStrength: { value: new THREE.Vector2() } })
+  edge.transparent = true
+  const outlined = [[], []]
+  function drawOutlines(scene, camera) {
+    const strength = edge.uniforms.uStrength.value
+    if (!(outlined[0].length && strength.x > 0.004) && !(outlined[1].length && strength.y > 0.004)) return
+    renderer.setRenderTarget(mask)
+    renderer.clear()
+    renderer.autoClear = false
+    outlined.forEach((meshes, kind) => {
+      if (!meshes.length) return
+      camera.layers.set(kind + 1)
+      scene.overrideMaterial = flat[kind]
+      renderer.render(scene, camera)
+    })
+    camera.layers.set(0)
+    scene.overrideMaterial = null
+    run(edge, null)
+    renderer.autoClear = true
+  }
+
   let lines = LINES, late = []
   return {
+    // Which meshes have a line around them: `kind` 0 for under the mouse, 1 for selected.
+    outline(kind, meshes) {
+      for (const m of outlined[kind]) m.layers.disable(kind + 1)
+      outlined[kind] = meshes
+      for (const m of meshes) m.layers.enable(kind + 1)
+    },
+    // How strongly each kind shows, 0 to 1.
+    outlineStrength(kind, to) { edge.uniforms.uStrength.value.setComponent(kind, to) },
     glow(amount) { show.uniforms.uGlow.value = amount },
     // Sized by the shorter side, so a phone held upright is not a smear.
     resize(w, h) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, SHARPEST, lines / Math.min(w, h)))
       renderer.setSize(w, h, false)
       picture.setSize(renderer.domElement.width, renderer.domElement.height)
+      mask.setSize(Math.ceil(renderer.domElement.width / 2), Math.ceil(renderer.domElement.height / 2))
+      edge.uniforms.uReach.value.set(WIDE / w, WIDE / h)
       const tall = Math.max(8, Math.round(GLOW * h / w))
       tiny.forEach(t => t.setSize(GLOW, tall))
     },
@@ -234,6 +283,7 @@ export function ps2Screen(renderer) {
       tFrom.value = picture.texture; uStep.value.set(1 / tiny[0].width, 0); run(blur, tiny[0])
       tFrom.value = tiny[0].texture; uStep.value.set(0, 1 / tiny[0].height); run(blur, tiny[1])
       run(show, null)
+      drawOutlines(scene, camera)
     },
   }
 }
