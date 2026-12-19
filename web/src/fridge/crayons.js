@@ -35,7 +35,7 @@ function crayonShape() {
 const SPILLED = [[1, 11.2, 1.3, -1.2], [4, 6.6, 4.8, -2]]      // which crayons fell out: number, x, y and turn on the floor
 
 // Knocked over, its mouth to the right, with a couple rolled out across the floor.
-// Its origin is on the floor under its middle.
+// Its origin is on the floor under its middle. Each crayon's meshes carry its number as userData.crayon.
 function crayonBox(lit) {
   const box = new THREE.Group(), lying = new THREE.Group(), W = 6.6, D = 2.2, H = 6.2
   const mat = props => lit(new THREE.MeshStandardMaterial(props))
@@ -55,8 +55,8 @@ function crayonBox(lit) {
     if (SPILLED.some(([fell]) => fell === n)) return
     const x = (n - 2.5) * 0.98, tall = 1.3 + (n % 3) * 0.35, wax = mat({ color })
     lying.add(
-      solid(new THREE.CylinderGeometry(0.36, 0.36, tall, 7).rotateX(Math.PI / 2).translate(x, 0.1, -H - tall / 2), wax),
-      solid(new THREE.ConeGeometry(0.36, 0.8, 7).rotateX(-Math.PI / 2).translate(x, 0.1, -H - tall - 0.4), wax))
+      Object.assign(solid(new THREE.CylinderGeometry(0.36, 0.36, tall, 7).rotateX(Math.PI / 2).translate(x, 0.1, -H - tall / 2), wax), { userData: { crayon: n } }),
+      Object.assign(solid(new THREE.ConeGeometry(0.36, 0.8, 7).rotateX(-Math.PI / 2).translate(x, 0.1, -H - tall - 0.4), wax), { userData: { crayon: n } }))
   })
   lying.rotation.y = -Math.PI / 2 - 0.05        // on its side, not quite square to the floor
   lying.position.set(-H / 2, 0, -W / 2 - 0.1)
@@ -64,6 +64,7 @@ function crayonBox(lit) {
   for (const [n, x, y, turn] of SPILLED) {
     const [body, wrap] = crayonShape(), fallen = new THREE.Group()
     fallen.add(solid(body, mat({ color: CRAYONS[n][1] })), solid(wrap, mat({ color: '#f3ead2' })))
+    for (const part of fallen.children) part.userData.crayon = n
     fallen.position.set(x - H / 2, y, -0.4)
     fallen.rotation.z = turn
     box.add(fallen)
@@ -212,9 +213,11 @@ function film(lit, wax, w, h) {
 // hits, as { id, x, z, top }. surface(id): what that is, as { map, width, height }
 // for a print, or { object, width, height, thickness, order() } for anything
 // else, each with the feel of it: gloss, paper or plastic. onDoor(x, z): whether
-// that place is on the fridge's doors, which is as far as a crayon will mark. press(id, x, z): the tip is pushing on that thing there, or on nothing
+// that place is on the fridge's doors, which is as far as a crayon will mark.
+// onTake(meshes): that crayon, in the box or on the floor, is the one in the
+// hand now, or none is if there are no meshes. press(id, x, z): the tip is pushing on that thing there, or on nothing
 // with no id. wake(): draw a frame. onChange(): something was drawn.
-export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, onDoor, press, wake, onChange }) {
+export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, onDoor, press, wake, onChange, onTake }) {
   const box = crayonBox(lit), caster = new THREE.Raycaster(), { crayon, wax } = crayonInHand(lit)
   scene.add(box, crayon)
   let kept = {}
@@ -292,6 +295,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
 
   function take(n) {
     held = n
+    onTake(partOf(n))
     wax.color.set(CRAYONS[n][1])
     stage.classList.add('crayon')
     swatches.forEach((b, i) => b.setAttribute('aria-pressed', i === n))
@@ -303,16 +307,22 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     down = null
     finish()
     held = null
+    onTake([])
     fingers.clear()
     crayon.visible = false
     stage.classList.remove('crayon')
     bar.hidden = true
     wake()
   }
+  // What of the box is under the pointer: one crayon, by number, or the box itself as -1. Nothing is null.
+  const meshes = []
+  box.traverse(o => o.isMesh && meshes.push(o))
+  const partOf = n => meshes.filter(m => (m.userData.crayon ?? -1) === n)
   const onBox = e => {
     const ray = rayAt(e)
     caster.set(ray.origin, ray.direction)
-    return caster.intersectObject(box, true).length > 0
+    const hit = caster.intersectObject(box, true)[0]?.object
+    return hit ? hit.userData.crayon ?? -1 : null
   }
   function reach(e) {                            // the hand moves to where the pointer is
     const ray = rayAt(e), t = -ray.origin.y / ray.direction.y
@@ -380,12 +390,15 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
   const mine = e => !e.target.closest('a, button')
   stage.addEventListener('pointerdown', e => {
     if (e.button || !mine(e)) return
+    // A click on a crayon takes that one, and on the box, the red. A click on the one in the hand puts it back.
+    const part = onBox(e)
     if (held === null) {
-      if (!onBox(e)) return
-      take(0)
+      if (part === null) return
+      take(Math.max(0, part))
       reach(e)
       Object.assign(tip, hand)
-    } else if (onBox(e)) take((held + 1) % CRAYONS.length)       // another color
+    } else if (part === held) putDown()
+    else if (part !== null) take(Math.max(0, part))
     else {
       fingers.set(e.pointerId, e.clientY)
       if (fingers.size === 1) {
@@ -451,7 +464,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     putDown()
   }, true)
   stage.addEventListener('pointermove', e => {
-    if (held === null && e.pointerType === 'mouse') stage.classList.toggle('by-crayons', onBox(e))
+    if (held === null && e.pointerType === 'mouse') stage.classList.toggle('by-crayons', onBox(e) !== null)
   })
   document.documentElement.addEventListener('mouseleave', () => { crayon.visible = false; wake() })
   addEventListener('keydown', e => { if (e.key === 'Escape' && held !== null) putDown() })
@@ -510,6 +523,9 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     // Puts the box on the floor.
     stand(x, y, floor) { box.position.set(x, y, floor) },
     drawn: () => (kept[which]?.length ?? 0) > 0,
+    // The meshes of whichever crayon, or the box, is under that pointer. Null if neither is.
+    under(e) { const part = onBox(e); return part === null ? null : partOf(part) },
+    get out() { return held !== null },
     wipe() {
       delete kept[which]
       line = null

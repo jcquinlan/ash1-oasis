@@ -121,12 +121,14 @@ function mug(lit) {
   const handle = solid(new THREE.TorusGeometry(1.07, 0.26, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
   handle.position.set(R - 0.1, 0, -TALL / 2)
   group.add(lip, full, handle)
-  return { group, top: TALL }
+  return { group, top: TALL, R, TALL }
 }
 
-// Steam: a few threads that waver as they climb and thin out to nothing.
+// Steam: one soft plume that leans and curls as it climbs, spreading and
+// thinning until there is nothing left of it. Lit from behind by the window,
+// its edges are brighter than its middle.
 function steam() {
-  const uniforms = { uTime: { value: 0 }, uTint: { value: new THREE.Color('#fff6e6') }, uThick: { value: 0.3 } }
+  const uniforms = { uTime: { value: 0 }, uTint: { value: new THREE.Color('#fff6e6') }, uThick: { value: 0.5 } }
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, uniforms,
     vertexShader: /* glsl */`
@@ -134,21 +136,56 @@ function steam() {
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }`,
     fragmentShader: /* glsl */`
       uniform float uTime, uThick; uniform vec3 uTint; varying vec2 vUv;
-      float thread( float middle, float seed ) {
-        float up = vUv.y, sway = sin( up * 5. - uTime * ( .9 + seed * .3 ) + seed * 9. ) * .07 * up + sin( up * 11. - uTime * 1.7 + seed * 4. ) * .03 * up;
-        float wide = .035 + .09 * up;
-        float breaks = .55 + .45 * sin( up * 9. - uTime * 2.1 + seed * 6. );
-        return smoothstep( wide, 0., abs( vUv.x - middle - sway ) ) * breaks;
+      // Smooth lumps that never line up: a few waves at odd angles and speeds.
+      float lumps( vec2 p ) {
+        return .5 + .25 * ( sin( p.x * 1.7 + sin( p.y * 1.3 ) ) + sin( p.y * 2.3 - p.x * .9 ) + sin( ( p.x + p.y ) * 1.1 + 2. ) * .7 + sin( p.x * 3.1 - p.y * 2.7 ) * .4 ) / 1.55;
       }
       void main() {
-        float a = thread( .38, .2 ) + thread( .52, 1.1 ) + thread( .63, 2.3 );
-        a *= smoothstep( 0., .12, vUv.y ) * smoothstep( 1., .35, vUv.y );
-        gl_FragColor = vec4( uTint, min( a, 1. ) * uThick );
+        float up = vUv.y, t = uTime;
+        // The whole plume drifts to one side and back, more the higher it gets.
+        float lean = ( sin( up * 2.6 - t * .55 ) * .13 + sin( up * 5.3 - t * .9 + 1.7 ) * .06 ) * up * up + sin( t * .23 ) * .05 * up;
+        float x = vUv.x - .5 - lean;
+        float wide = mix( .085, .3, up * up );
+        float body = exp( -x * x / ( wide * wide ) );
+        // What is inside it rises, and curls as it goes.
+        vec2 p = vec2( x / wide * 1.4, up * 4.2 - t * .85 );
+        p.x += sin( p.y * 1.5 + t * .4 ) * .7 * up;
+        float curls = smoothstep( .3, .75, lumps( p ) ) * .75 + smoothstep( .35, .8, lumps( p * 2.1 + 3.7 ) ) * .45;
+        // Thick over the cup, where it has not yet broken up. Gone by the top.
+        float a = body * mix( .9, curls, smoothstep( .02, .4, up ) );
+        a *= smoothstep( 0., .05, up ) * pow( 1. - up, 1.5 );
+        gl_FragColor = vec4( uTint, clamp( a, 0., 1. ) * uThick );
       }`,
   })
-  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(5, 8).rotateX(-Math.PI / 2), material)
+  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(7, 10).rotateX(-Math.PI / 2), material)
   wisps.renderOrder = 5
   return { wisps, uniforms }
+}
+
+// At night it is sleepytime tea: the bag's string over the rim, and its tag.
+function teaTag(lit, { R, TALL }) {
+  const tag = new THREE.Group(), W = 1.6, H = 1.9
+  const label = painted(W, H, 48, ctx => {
+    ctx.fillStyle = '#f1e8cf'; ctx.fillRect(0, 0, W, H)
+    ctx.strokeStyle = '#2f3f6b'; ctx.lineWidth = 0.06; ctx.strokeRect(0.1, 0.1, W - 0.2, H - 0.2)
+    ctx.fillStyle = '#2f3f6b'                           // a crescent moon
+    ctx.beginPath(); ctx.arc(0.66, 0.68, 0.4, 0, 7); ctx.fill()
+    ctx.fillStyle = '#f1e8cf'
+    ctx.beginPath(); ctx.arc(0.82, 0.57, 0.34, 0, 7); ctx.fill()
+    ctx.fillStyle = '#2f3f6b'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
+    ctx.font = 'italic 700 0.5px Georgia, serif'; ctx.fillText('Z', 0.32, 1.68)
+    ctx.font = 'italic 700 0.4px Georgia, serif'; ctx.fillText('z', 0.7, 1.55)
+    ctx.font = 'italic 700 0.3px Georgia, serif'; ctx.fillText('z', 0.98, 1.42)
+  })
+  const paper = solid(facing(new THREE.BoxGeometry(W, 0.04, H), W, H), lit(new THREE.MeshStandardMaterial({ map: label })))
+  const string = lit(new THREE.MeshStandardMaterial({ color: '#efe6d2' }))
+  const over = solid(new THREE.BoxGeometry(0.06, 0.5, 0.06), string), down = solid(new THREE.BoxGeometry(0.06, 0.06, 1.2), string)
+  over.position.set(0, R - 0.18, -TALL - 0.1)
+  down.position.set(0, R + 0.07, -TALL + 0.47)
+  paper.position.set(0.05, R + 0.09, -TALL + 1.05 + H / 2)
+  paper.rotation.y = 0.14
+  tag.add(over, down, paper)
+  return tag
 }
 
 const SWEEP = 4.4                             // how far the volume knob turns from quietest to loudest, radians
@@ -162,9 +199,11 @@ const TURN = 0.022                            // radians a knob turns for each p
 export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5 }) {
   const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
   const caster = new THREE.Raycaster()
-  wisps.position.set(0, 0.2, -cup.top - 4)
+  wisps.position.set(0, 0.2, -cup.top - 4.9)
   const steaming = new THREE.Group()               // the steam rises from the mug, but does not turn with it
-  steaming.add(wisps)
+  const tag = teaTag(lit, cup)
+  tag.position.x = -0.55
+  steaming.add(wisps, tag)
   scene.add(set.group, cup.group, steaming)
   let on = false, listen = null
 
@@ -243,10 +282,20 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
       wake(false)
     },
     get on() { return on },
+    // The meshes of whichever part of the radio is under that pointer: a knob, or the rest of it. Null if none is.
+    under(e) {
+      const part = partAt(e), knobs = [...set.volume.children, ...set.tune.children]
+      if (!part) return null
+      if (part !== 'case') return set[part].children
+      const rest = []
+      set.group.traverse(o => o.isMesh && !knobs.includes(o) && rest.push(o))
+      return rest
+    },
     // Moves the steam and the tube on. `dim` is for the night.
     step(dt, { gentle, dim }) {
       uniforms.uTime.value += dt * (gentle ? 0.5 : 1)
-      uniforms.uThick.value = dim ? 0.16 : 0.3
+      uniforms.uThick.value = dim ? 0.26 : 0.5
+      tag.visible = dim
       if (on) set.show(true, listen, dt)
     },
   }
