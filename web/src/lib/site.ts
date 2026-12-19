@@ -5,7 +5,7 @@ export const SITE = {
   // Default meta description, shown in search results and link previews.
   // The visible tagline, with its link, is in pages/index.astro.
   description: 'Software and tinkering and art, by James Quinlan. Founding engineer at Trove.',
-  // Everything James has made that a visitor can open. /things and /about
+  // Everything James has made that a visitor can open. /links and /about
   // show this list, in this order. To add a project, add an entry here.
   projects: [
     {

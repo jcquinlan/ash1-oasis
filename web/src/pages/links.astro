@@ -13,7 +13,7 @@ const description = 'Games, apps and toys made by James Quinlan, with a link to 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: "Things I've made",
+  name: 'Links',
   itemListElement: SITE.projects.map((project, i) => ({
     '@type': 'ListItem',
     position: i + 1,
@@ -21,9 +21,9 @@ const jsonLd = {
   })),
 }
 ---
-<PageLayout title="Things I've made" description={description} path="/things" jsonLd={jsonLd}>
+<PageLayout title="Links" description={description} path="/links" jsonLd={jsonLd}>
   <div>
-    <h1 class={styles.heading}>Things I've made</h1>
+    <h1 class={styles.heading}>Links</h1>
     <ProjectList />
   </div>
 </PageLayout>

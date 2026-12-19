@@ -11,7 +11,7 @@ export const GET: APIRoute = async ({ site }) => {
   const pages: { path: string; lastmod?: string }[] = [
     { path: '/' },
     { path: '/about' },
-    { path: '/things' },
+    { path: '/links' },
     { path: '/blog' },
     ...posts.map(post => ({ path: `/blog/${post.slug}`, lastmod: post.updated_at })),
   ]
