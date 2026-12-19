@@ -129,16 +129,17 @@ function startingPlaces() {
   const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
   // It is a thing's top edge that the words would cover, so that is what is moved clear.
   const half = id => (photos.find(p => p.id === id)?.sheet.height ?? thing(id).height) / 2
+  const head = freezerZ(text)                    // where the words begin. What is above that is above them, and stays
   const clear = (z, id) => {
     const top = Math.max(was, z - half(id))
-    if (now <= was || z >= 0 || z + half(id) < was) return z
+    if (now <= was || z >= 0 || z <= head || z + half(id) < was) return z
     return Math.min(floor, z + now + 0.5 + (top - was) * (floor - now - 0.5) / (floor - was) - top)
   }
   // And what hangs beside them is moved out sideways, as far as the door allows.
   const wide = id => (photos.find(p => p.id === id)?.sheet.width ?? thing(id).width) / 2
-  const reach = intro.offsetWidth / view.scale / 2 + 0.3, top = freezerZ(text)
+  const reach = intro.offsetWidth / view.scale / 2 + 0.3
   const aside = (x, z, id) => {
-    if (z + half(id) < top || z - half(id) > now || Math.abs(x) < wide(id) || Math.abs(x) - wide(id) >= reach) return x
+    if (z <= head || z - half(id) > now || Math.abs(x) < wide(id) || Math.abs(x) - wide(id) >= reach) return x
     const edge = view.width / 2 - (view.sideHandles && x > 0 ? 6.5 : 1) - wide(id)
     return Math.sign(x) * Math.max(Math.abs(x), Math.min(edge, reach + wide(id)))
   }
@@ -234,7 +235,11 @@ const FLOAT = 7
 
 // The page opens on the freezer door. Above that is the top of the fridge, a
 // scroll away. This is how far down the page the freezer is, in pixels.
-const home = () => view.attic * view.scale
+// `rise` in layout.js is how many centimetres higher than the freezer's own top
+// edge of the window it opens, and fridgeCamera() in the console tries another.
+let tryRise = null
+const rise = () => tryRise ?? layout().rise ?? 0
+const home = () => Math.max(0, view.attic - rise()) * view.scale
 
 // On arriving, the view starts at the top of the fridge and settles down onto
 // the freezer door as the picture fades in. Centimetres still to go.
@@ -732,6 +737,19 @@ const marks = crayons({
 // width (x) and down from the gap between the doors (z), and r is degrees of tilt.
 // Also for James: what the timer sounds like when it goes off.
 window.fridgeAlarm = () => sound.ring()
+// And where the view comes to rest when the page opens: fridgeCamera(1.5) tries it
+// 1.5 cm higher than the freezer's top edge, fridgeCamera(-1) a centimetre lower,
+// and fridgeCamera() says where it is. The number is what to send back.
+window.fridgeCamera = to => {
+  if (typeof to === 'number') {
+    tryRise = to
+    scrollTo(0, home())
+    wake()
+  }
+  const text = `{ "layout": "${shape()}", "window": "${innerWidth}x${innerHeight}", "rise": ${rise()} }`
+  console.log(text)
+  return text
+}
 window.fridgeLayout = () => {
   const round = v => Math.round(v * 100) / 100
   const places = Object.entries(door.places()).map(([id, p]) => `    "${id}": { "x": ${round(p.x)}, "z": ${round(p.z)}, "r": ${round(p.r)} }`)

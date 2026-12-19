@@ -184,18 +184,7 @@ function mug(lit) {
   const handle = solid(new THREE.TorusGeometry(1.07, 0.26, 5, 9, Math.PI).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), enamel)
   handle.position.set(R - 0.1, 0, -TALL / 2)
   group.add(lip, full, handle)
-  // A teaspoon standing in it, leaning on the rim. It turns about the middle of the mug.
-  const steel = lit(new THREE.MeshStandardMaterial({ color: '#f1e6d2', metalness: 1 }))
-  const spoon = new THREE.Group(), LEAN = 0.34, LONG = TALL + 2.2
-  const stem = solid(new THREE.BoxGeometry(0.26, 0.09, LONG).translate(0, 0, -LONG / 2), steel)
-  const end = solid(new THREE.CylinderGeometry(0.3, 0.3, 0.09, 8).translate(0, 0, -LONG), steel)
-  const leaning = new THREE.Group()
-  leaning.add(stem, end)
-  leaning.rotation.y = LEAN                      // out toward the rim
-  leaning.position.set(-R * 0.3, 0, -0.5)        // its bowl is down in the coffee, off to one side
-  spoon.add(leaning)
-  group.add(spoon)
-  return { group, top: TALL, R, TALL, spoon }
+  return { group, top: TALL, R, TALL }
 }
 
 // Steam: one soft plume that leans and curls as it climbs, spreading and
@@ -283,27 +272,10 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
   for (const g of [set.group, cup.group, steaming]) g.scale.setScalar(BIG)
   let on = false, listen = null
 
-  // The spoon: a click sets it going round the mug, slowly, a turn and a half or
-  // two. Then it wants leaving alone for a bit.
-  const ROUND = 2.6, REST = 10                   // seconds a turn takes, and before it will go again
-  const spoonParts = []
-  cup.spoon.traverse(o => o.isMesh && spoonParts.push(o))
-  let stirring = null, rested = 0                // { t, turns } while it goes round, and when it may next
-  function stir(dt) {
-    if (!stirring) return
-    stirring.t += dt / (ROUND * stirring.turns)
-    const t = Math.min(1, stirring.t), eased = t * t * (3 - 2 * t)
-    cup.spoon.rotation.z = stirring.from + eased * stirring.turns * Math.PI * 2
-    wake(false)
-    if (t === 1) { stirring = null; rested = performance.now() + REST * 1000 }
-  }
-  const canStir = () => !stirring && performance.now() >= rested
-
   // Which part of the radio is under the pointer: a knob, its case, or nothing.
   const partAt = e => {
     const ray = rayAt(e)
     caster.set(ray.origin, ray.direction)
-    if (caster.intersectObjects(spoonParts, false).length) return 'spoon'
     const hit = caster.intersectObject(set.group, true)[0]?.object
     return !hit ? null : hit.parent === set.volume ? 'volume' : hit.parent === set.tune ? 'tune' : 'case'
   }
@@ -330,14 +302,14 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
   stage.addEventListener('pointerdown', e => {
     const part = !e.button && !e.target.closest('a, button, input') ? partAt(e) : null
     down = part && { part, id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, was: loud, notches: 0 }
-    if (!part || part === 'case' || part === 'spoon') return
+    if (!part || part === 'case') return
     stage.setPointerCapture(e.pointerId)
     e.preventDefault()
     e.stopPropagation()                         // the fridge is not being touched
   }, true)
   stage.addEventListener('pointermove', e => {
-    if (e.pointerType === 'mouse' && !down) { const part = partAt(e); stage.classList.toggle('by-radio', !!part && (part !== 'spoon' || canStir())) }
-    if (down?.id !== e.pointerId || down.part === 'case' || down.part === 'spoon') return
+    if (e.pointerType === 'mouse' && !down) stage.classList.toggle('by-radio', !!partAt(e))
+    if (down?.id !== e.pointerId || down.part === 'case') return
     const turned = ((e.clientX - down.x) - (e.pointerType === 'mouse' ? e.clientY - down.y : 0)) * TURN
     down.far = Math.max(down.far, Math.abs(turned))
     if (down.part === 'volume') setVolume(down.was + turned / SWEEP)
@@ -352,9 +324,7 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
     const { part, far, x, y } = down
     down = null
     if (end === 'pointercancel') return
-    if (part === 'spoon') {
-      if (Math.hypot(e.clientX - x, e.clientY - y) < 10 && canStir()) { stirring = { t: 0, from: cup.spoon.rotation.z, turns: Math.random() < 0.5 ? 1.5 : 2 }; wake(false) }
-    } else if (part === 'case') { if (Math.hypot(e.clientX - x, e.clientY - y) < 10 && partAt(e) === 'case') onSwitch(!on) }
+    if (part === 'case') { if (Math.hypot(e.clientX - x, e.clientY - y) < 10 && partAt(e)) onSwitch(!on) }
     else if (far < 0.1) part === 'volume' ? setVolume(loud >= 1 ? 0.25 : loud + 0.25) : tuneBy(1)
   }, true)
 
@@ -381,16 +351,14 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
     under(e) {
       const part = partAt(e), knobs = [...set.volume.children, ...set.tune.children]
       if (!part) return null
-      if (part === 'spoon') return canStir() ? spoonParts : null      // while it rests there is nothing to click
       if (part !== 'case') return set[part].children
       const rest = []
       set.group.traverse(o => o.isMesh && !knobs.includes(o) && rest.push(o))
       return rest
     },
-    // Moves the steam, the spoon and the tube on. `dim` is for the night.
+    // Moves the steam and the tube on. `dim` is for the night.
     step(dt, { gentle, dim }) {
       uniforms.uTime.value += dt * (gentle ? 0.5 : 1)
-      stir(dt)
       uniforms.uThick.value = dim ? 0.26 : 0.5
       tag.visible = dim
       set.show(on, listen, dt * (gentle ? 0.5 : 1))
