@@ -11,8 +11,10 @@ import styles from '../styles/HomePage.module.css'
 // Built once, at build time. This page must not read from the API.
 export const prerender = true
 
-// The same hashed files src/fridge/print-textures.js asks for.
+// The same hashed files src/fridge/print-textures.js asks for. The build turns a
+// small file into a data: URL inside the code, which there is nothing to fetch for.
 const photos = Object.values(import.meta.glob<string>('../fridge/photos/*', { eager: true, query: '?url', import: 'default' }))
+  .filter(href => !href.startsWith('data:'))
 
 const jsonLd = [
   { '@context': 'https://schema.org', ...PERSON },
@@ -32,7 +34,8 @@ const jsonLd = [
       if (document.documentElement.dataset.fridge === 'loading') delete document.documentElement.dataset.fridge
     }, 10000)
   </script>
-  <div id="fridge-loading" role="status"><span>Loading</span><i></i><i></i><i></i></div>
+  <!-- Named by a label, not by text, so "Loading" is not the first word a search engine reads. -->
+  <div id="fridge-loading" role="status" aria-label="Loading"><i></i><i></i><i></i></div>
   <canvas id="desk" aria-hidden="true"></canvas>
   <div id="spacer"></div>
   <main id="stage" class={styles.page}>
