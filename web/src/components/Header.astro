@@ -1,10 +1,17 @@
 ---
-// Header of the public pages: site name and theme toggle. Sign-in is not
-// linked from here on purpose; the page is at /login.
+// Header of the public pages: site name, the radio's switch and the theme
+// toggle. Sign-in is not linked from here on purpose; the page is at /login.
 import styles from '../styles/PageLayout.module.css'
 ---
 <header class={styles.header}>
   <a id="wordmark" href="/" class={styles.wordmark} aria-label="jamescq, home">{[...'jamescq'].map(letter => <span>{letter}</span>)}</a>
+  <div class={styles.buttons}>
+  <!-- The radio on the home page's fridge, heard from here through the wall. -->
+  <button id="radio-toggle" type="button" class:list={['slip', styles.toggle]} aria-pressed="false" aria-label="Radio" title="Play the radio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5 6 9H2v6h4l5 4z" /><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /><path class="off" d="m16 9 6 6M22 9l-6 6" />
+      </svg>
+  </button>
   <button id="theme-toggle" type="button" class:list={['slip', styles.toggle]}>
       <svg data-icon="light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
@@ -21,40 +28,40 @@ import styles from '../styles/PageLayout.module.css'
         <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
       </svg>
   </button>
+  </div>
 </header>
 
-<!-- Inline, so the right icon is showing before the header paints. -->
-<script is:inline>
-  (function() {
-    var button = document.getElementById('theme-toggle');
-    function show(theme) {
-      var next = theme === 'light' ? 'dark' : 'light';
-      button.querySelector('[data-icon=light]').style.display = theme === 'light' ? '' : 'none';
-      button.querySelector('[data-icon=dark]').style.display = theme === 'dark' ? '' : 'none';
-      button.title = 'Switch to ' + next + ' mode';
-      button.setAttribute('aria-label', button.title);
-    }
-    button.addEventListener('click', function() {
-      var theme = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('jamescq-theme', theme);
-      show(theme);
-    });
-    show(document.documentElement.getAttribute('data-theme'));
-  })();
-</script>
-
-
 <script>
+  // Pages change without a reload (ClientRouter in layouts/BaseLayout.astro), so
+  // this script runs once, and sets up the header of each page as it arrives.
+  import * as radio from '../fridge/radio-sound.js'
+  import { trackOnce } from '../scripts/analytics'
+
+  const theme = () => document.documentElement.dataset.theme
+  function showTheme() {
+    const button = document.querySelector<HTMLElement>('#theme-toggle')!
+    const next = theme() === 'light' ? 'dark' : 'light'
+    button.title = `Switch to ${next} mode`
+    button.setAttribute('aria-label', button.title)
+  }
+
+  // The radio is the one on the home page's fridge (src/fridge/radio-sound.js).
+  // It counts as on here only if it can be heard: playing, and sound not off.
+  const heard = () => radio.playing() && !radio.silenced()
+  function showRadio() {
+    const button = document.querySelector<HTMLElement>('#radio-toggle')
+    if (!button) return                              // the home page, which has the radio itself
+    button.setAttribute('aria-pressed', String(heard()))
+    button.title = heard() ? 'Stop the radio' : 'Play the radio'
+  }
+  addEventListener('radio', showRadio)
+
   // Hovering the site name scrambles it: each letter, from the left, flicks
   // through a few random characters and settles back on its own.
   const CHARS = '!#$%&*+/<=>?@[]{}0123456789'
   const LAG = 45, FLICK = 40, FLICKS = 7       // ms between letters, ms a character shows, characters shown
-
-  const letters = [...document.querySelectorAll<HTMLElement>('#wordmark span')]
   let running = false
-
-  document.querySelector('#wordmark')!.addEventListener('mouseenter', () => {
+  function scramble(letters: HTMLElement[]) {
     if (running || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     running = true
     letters.forEach((span, i) => {
@@ -74,5 +81,29 @@ import styles from '../styles/PageLayout.module.css'
         }, FLICK)
       }, i * LAG)
     })
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    // From any page but home, the radio is in the next room.
+    radio.nextRoom(location.pathname !== '/')
+    const wordmark = document.querySelector('#wordmark')
+    if (!wordmark) return                            // the home page has no header
+
+    showTheme()
+    document.querySelector('#theme-toggle')!.addEventListener('click', () => {
+      document.documentElement.dataset.theme = theme() === 'light' ? 'dark' : 'light'
+      localStorage.setItem('jamescq-theme', theme()!)
+      showTheme()
+    })
+
+    showRadio()
+    document.querySelector('#radio-toggle')!.addEventListener('click', () => {
+      const on = !heard()
+      if (on) radio.mute(false)
+      radio.play(on)
+      trackOnce(on ? 'header_radio_on' : 'header_radio_off')
+    })
+
+    wordmark.addEventListener('mouseenter', () => scramble([...wordmark.querySelectorAll('span')]))
   })
 </script>

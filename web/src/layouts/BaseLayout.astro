@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css'
 import '../styles/site.css'
+import { ClientRouter } from 'astro:transitions'
 import { SITE } from '../lib/site'
 import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 import quattroUrl from '@fontsource/ia-writer-quattro/files/ia-writer-quattro-latin-400-normal.woff2?url'
@@ -46,7 +47,9 @@ const jsonLdHtml = jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c')
 <!doctype html>
 <html lang="en">
   <head>
-    <!-- Sets the theme before anything paints, so there is no flash. -->
+    <!-- Sets the theme before anything paints, so there is no flash. Changing
+         page without a reload (ClientRouter, below) would wipe it, so it is
+         handed on to each new page. -->
     <script is:inline>
       (function() {
         var theme = localStorage.getItem('jamescq-theme');
@@ -54,6 +57,11 @@ const jsonLdHtml = jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c')
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', theme);
+        if (window.themeKept) return;
+        window.themeKept = true;
+        document.addEventListener('astro:before-swap', function(e) {
+          e.newDocument.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme'));
+        });
       })();
     </script>
     <meta charset="UTF-8" />
@@ -87,6 +95,13 @@ const jsonLdHtml = jsonLd && JSON.stringify(jsonLd).replaceAll('<', '\\u003c')
     <meta name="twitter:card" content="summary_large_image" />
 
     <slot name="head" />
+
+    <!-- The public pages change without a reload, so the radio on the fridge
+         (src/fridge/radio-sound.js) can keep playing from one to the next.
+         Scripts on these pages therefore run once per visit, not once per page:
+         see how components/Header.astro sets itself up. The signed-in app is
+         left out, so going to or from it is an ordinary page load. -->
+    {!app && <ClientRouter />}
 
     {jsonLdHtml && <script is:inline type="application/ld+json" set:html={jsonLdHtml} />}
 

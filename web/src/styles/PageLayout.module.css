@@ -38,9 +38,24 @@
 .wordmark span:nth-child(4n + 3) { color: var(--magnet-green); }
 .wordmark span:nth-child(4n + 4) { color: var(--magnet-blue); }
 
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+}
+
 .toggle {
   width: 2.5rem;
   height: 2.5rem;
+}
+/* The radio's button: sound waves while it plays, a cross while it does not. */
+.toggle[aria-pressed="true"] :global(.off),
+.toggle[aria-pressed="false"] :global(.waves) {
+  display: none;
+}
+/* The theme's button shows what it would switch to. */
+:global([data-theme="light"]) .toggle :global([data-icon="dark"]),
+:global([data-theme="dark"]) .toggle :global([data-icon="light"]) {
+  display: none;
 }
 
 .footer {

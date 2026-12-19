@@ -63,15 +63,19 @@ const jsonLd = {
   // `seconds_on_page` tells those apart.
   import { track } from '../../scripts/analytics'
 
-  const end = document.querySelector<HTMLElement>('#post-end')!
-  const shownAt = Date.now()
-  const observer = new IntersectionObserver(entries => {
-    if (!entries[0].isIntersecting) return
-    track('blog_post_read', {
-      slug: end.dataset.slug!,
-      seconds_on_page: Math.round((Date.now() - shownAt) / 1000),
+  // Pages change without a reload, so this runs for each post that is opened.
+  document.addEventListener('astro:page-load', () => {
+    const end = document.querySelector<HTMLElement>('#post-end')
+    if (!end) return
+    const shownAt = Date.now()
+    const observer = new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting) return
+      track('blog_post_read', {
+        slug: end.dataset.slug!,
+        seconds_on_page: Math.round((Date.now() - shownAt) / 1000),
+      })
+      observer.disconnect()
     })
-    observer.disconnect()
+    observer.observe(end)
   })
-  observer.observe(end)
 </script>

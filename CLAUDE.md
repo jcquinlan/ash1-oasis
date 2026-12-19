@@ -76,6 +76,8 @@ Caddy runs on the host (it is not in this repo). It sends `jamescq.com/api/*` to
 - **Public pages** (`/`, `/blog`, `/blog/<slug>`, `/rss.xml`, `/sitemap.xml`) are HTML rendered by Astro and ship no React. The home page is prerendered at build time. Blog pages are rendered per request from the API (`web/src/lib/api.ts`, using `API_URL`), because posts live in Postgres. If the API fails, these pages return a 500, never an empty blog. SEO tags for every page are in `web/src/layouts/BaseLayout.astro`; site-wide text and links are in `web/src/lib/site.ts`.
 - **The signed-in app** (`/login`, `/dashboard`, `/journal/*`, `/projects/*`) is a React single-page app in `web/src/app/`. Astro serves a shell page and the app runs in the browser only (`client:only`). It calls the API directly, and the API's `requireAuth` is the security boundary.
 
+The public pages change without a full reload (Astro's `ClientRouter`, in `BaseLayout.astro`), so the radio on the home page's fridge keeps playing from page to page, muffled as if through a wall, with a switch in the header. This means a `<script>` on a public page runs once per visit, not once per page: set up each page inside an `astro:page-load` listener, as `web/src/components/Header.astro` does. The fridge itself is built once and kept while the visitor is on other pages (end of `web/src/pages/index.astro`). The signed-in app has no `ClientRouter`, so going to or from it is an ordinary page load.
+
 `/healthz` on the web server checks that the API is reachable. Docker's healthcheck and the deploy pipeline both use it.
 
 The dashboard polls `/api/containers` and `/api/system` every 5 seconds. The API gathers these with Bun.spawn (`docker ps`) and the `/proc` filesystem.

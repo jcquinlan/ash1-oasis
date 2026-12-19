@@ -31,52 +31,58 @@ import styles from '../styles/SignupForm.module.css'
 <script>
   import { track } from '../scripts/analytics'
 
-  const form = document.querySelector<HTMLFormElement>('#signup')!
-  const button = form.querySelector('button')!
-  const error = document.querySelector<HTMLElement>('#signup-error')!
-  const done = document.querySelector<HTMLElement>('#signup-done')!
+  // Pages change without a reload, so this sets up the form on each one. The
+  // home page's form is kept with the fridge, and must not be set up twice.
+  document.addEventListener('astro:page-load', () => {
+    const form = document.querySelector<HTMLFormElement>('#signup')
+    if (!form || form.dataset.ready) return
+    form.dataset.ready = 'yes'
+    const button = form.querySelector('button')!
+    const error = document.querySelector<HTMLElement>('#signup-error')!
+    const done = document.querySelector<HTMLElement>('#signup-done')!
 
-  // A different joke address each visit. Picked in the browser because the
-  // home page is built once, ahead of time.
-  const placeholders = [
-    'thegovernment@cornmail.cob',
-    'williamcould@bmail.com',
-    'fastmikey@myhouse.net',
-    'eagle@somelords.com',
-  ]
-  form.querySelector<HTMLInputElement>('#signup-email')!.placeholder =
-    placeholders[Math.floor(Math.random() * placeholders.length)]
+    // A different joke address each visit. Picked in the browser because the
+    // home page is built once, ahead of time.
+    const placeholders = [
+      'thegovernment@cornmail.cob',
+      'williamcould@bmail.com',
+      'fastmikey@myhouse.net',
+      'eagle@somelords.com',
+    ]
+    form.querySelector<HTMLInputElement>('#signup-email')!.placeholder =
+      placeholders[Math.floor(Math.random() * placeholders.length)]
 
-  form.addEventListener('submit', async e => {
-    e.preventDefault()
-    const { email, website } = Object.fromEntries(new FormData(form))
-    button.disabled = true
-    button.textContent = 'Joining…'
-    error.hidden = true
-    // Analytics events never include the email address.
-    track('signup_submitted')
-    // HTTP status of a rejected signup, or 'network' if the request itself failed.
-    let failure: number | 'network' = 'network'
-    try {
-      const res = await fetch('/api/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, website }),
-      })
-      if (!res.ok) {
-        failure = res.status
-        const body = await res.json().catch(() => null)
-        throw new Error(body?.error || 'Something went wrong. Please try again.')
+    form.addEventListener('submit', async e => {
+      e.preventDefault()
+      const { email, website } = Object.fromEntries(new FormData(form))
+      button.disabled = true
+      button.textContent = 'Joining…'
+      error.hidden = true
+      // Analytics events never include the email address.
+      track('signup_submitted')
+      // HTTP status of a rejected signup, or 'network' if the request itself failed.
+      let failure: number | 'network' = 'network'
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, website }),
+        })
+        if (!res.ok) {
+          failure = res.status
+          const body = await res.json().catch(() => null)
+          throw new Error(body?.error || 'Something went wrong. Please try again.')
+        }
+        form.hidden = true
+        done.hidden = false
+        track('signup_succeeded')
+      } catch (err) {
+        error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
+        error.hidden = false
+        button.disabled = false
+        button.textContent = 'Join my mailing list'
+        track('signup_failed', { status: failure })
       }
-      form.hidden = true
-      done.hidden = false
-      track('signup_succeeded')
-    } catch (err) {
-      error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
-      error.hidden = false
-      button.disabled = false
-      button.textContent = 'Join my mailing list'
-      track('signup_failed', { status: failure })
-    }
+    })
   })
 </script>
