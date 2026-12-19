@@ -9,5 +9,6 @@ export const PRINTS = [
   { id: 'ferris',  file: 'postcard-richmond.jpg', kind: 'postcard', width: 10.4, border: BORDERED },   // a postcard, as below
   { id: 'wedding', file: 'postcard.jpg', kind: 'postcard', width: 10.8, border: BORDERLESS },   // a postcard; the id is what saved arrangements know it by
   { id: 'beanie',  file: 'drawing.jpg', kind: 'lustre', width: 10.6, border: BORDERLESS },          // a child's painting, on the same terms
+  { id: 'summer',  file: 'summer.jpg',  kind: 'glossy',  width: 11.6, border: BORDERED },             // a film print, with the lab's white edge
   { id: 'laugh',   file: 'laugh.jpg',   kind: 'glossy',  width: 9.6,  border: BORDERLESS, glitter: 'laugh-glitter.png' },   // the sticker on it sparkles
 ]

@@ -114,10 +114,24 @@ function startingPlaces() {
   // The words take up more of a narrow door. Whatever was below them is squeezed
   // into the room that is left, so that nothing ends up underneath.
   const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
-  const clear = z => (now > was && z > was && z < 0 ? Math.min(floor, now + (z - was) * (floor - now) / (floor - was)) : z)
+  // It is a thing's top edge that the words would cover, so that is what is moved clear.
+  const half = id => (photos.find(p => p.id === id)?.sheet.height ?? thing(id).height) / 2
+  const clear = (z, id) => {
+    const top = Math.max(was, z - half(id))
+    if (now <= was || z >= 0 || z + half(id) < was) return z
+    return Math.min(floor, z + now + 0.5 + (top - was) * (floor - now - 0.5) / (floor - was) - top)
+  }
+  // And what hangs beside them is moved out sideways, as far as the door allows.
+  const wide = id => (photos.find(p => p.id === id)?.sheet.width ?? thing(id).width) / 2
+  const reach = intro.offsetWidth / view.scale / 2 + 0.3, top = freezerZ(text)
+  const aside = (x, z, id) => {
+    if (z + half(id) < top || z - half(id) > now || Math.abs(x) < wide(id) || Math.abs(x) - wide(id) >= reach) return x
+    const edge = view.width / 2 - (view.sideHandles && x > 0 ? 6.5 : 1) - wide(id)
+    return Math.sign(x) * Math.max(Math.abs(x), Math.min(edge, reach + wide(id)))
+  }
   return Object.fromEntries(Object.entries(start)
     .filter(([id]) => thing(id) || PRINTS.some(p => p.id === id))
-    .map(([id, p]) => [id, { ...p, z: clear(fitted(p.z)) }]))
+    .map(([id, p]) => { const z = fitted(p.z); return [id, { ...p, x: aside(p.x, z, id), z: clear(z, id) }] }))
 }
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { /* unreadable or blocked: start from the default */ }
@@ -165,6 +179,8 @@ function measure() {
     top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above - attic, attic,
   })
   spacer.style.height = `${(fridge + below - view.start) * scale}px`
+  // The words keep to the gap between what hangs either side of them, and wrap sooner on a narrow window.
+  intro.style.maxWidth = layout().textWide ? `${layout().textWide * scale}px` : ''
 }
 // Where a place given from the middle of the freezer door is. Things sit a
 // little closer together on a short door.
