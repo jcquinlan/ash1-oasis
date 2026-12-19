@@ -11,19 +11,21 @@
 //
 // The music is every file in ./music. See CREDITS.md there for where it is from.
 
-const TRACKS = Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))
+const FILES = import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' })
+const TRACKS = Object.values(FILES)
+const FIRST = 'oriental-bossa'                // the track it is tuned to until someone turns the knob
 const LOUDEST = 0.3                           // with the knob all the way up. Still a radio across a room
 export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
 const WALL = { above: 420, gain: 1.2 }        // through a wall: nothing above this many Hz, and turned up a little, since so little is left
 
-let made = null, loud = VOLUME, close = 1, muted = false, walled = false
-let station = Math.floor(Math.random() * Math.max(1, TRACKS.length))      // which track it is tuned to. It counts on past the last
+let made = null, loud = VOLUME, close = 1, muted = false, walled = false, tuned = false
+let station = Math.max(0, Object.keys(FILES).findIndex(file => file.includes(FIRST)))      // which track it is tuned to. It counts on past the last
 // Where things were left on an earlier visit. Whether it was playing is not kept: a page may not start playing by itself.
 try {
   const kept = JSON.parse(localStorage.getItem('fridge-radio')) || {}
   if (kept.volume >= 0 && kept.volume <= 1) loud = kept.volume
-  if (Number.isInteger(kept.station)) station = kept.station
+  if (kept.tuned && Number.isInteger(kept.station)) { station = kept.station; tuned = true }      // only a station somebody chose
   muted = localStorage.getItem('fridge-sound') === 'off'
 } catch { /* unreadable or blocked: it starts where it starts */ }
 const tell = () => dispatchEvent(new Event('radio'))
@@ -145,7 +147,7 @@ export function mute(to) {
   tell()
 }
 // Where the knobs are: as left on an earlier visit, until they are turned.
-export const knobs = () => ({ volume: loud, station })
+export const knobs = () => ({ volume: loud, station, tuned })
 // ─── The timer ──────────────────────────────────────────────────────────────
 // Its escapement: tick, then tock a little lower. Quiet.
 export function tock(even) {

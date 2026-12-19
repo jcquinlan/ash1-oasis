@@ -657,7 +657,7 @@ const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.string
 const upTop = onTop({
   stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
   onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs(); trackOnce('fridge_radio_volume') },
-  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs(); trackOnce('fridge_radio_tuned') },
+  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; knobs.tuned = true; keepKnobs(); trackOnce('fridge_radio_tuned') },
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
