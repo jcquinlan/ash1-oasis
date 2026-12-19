@@ -432,7 +432,7 @@ function tick(now) {
   if (marks.step(dt)) stirred = true
   const moving = stirred && stir(dt)
   blow(dt, calm.matches)
-  upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark', ray: pointer && rayAt(pointer) })
+  upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark' })
   lookDown()
   // Held off the door on the line from the eye, as it is when the page opens, to
   // their place on the door: so they open where they were put, and drift from there.
