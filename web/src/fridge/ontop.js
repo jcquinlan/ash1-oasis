@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { solid, stickyNote } from './models.js'
+import { solid } from './models.js'
 import { facing, painted } from './surfaces.js'
 
 // What is on top of the fridge, up where you have to scroll to see it: a chunky
@@ -73,12 +73,6 @@ function radio(lit) {
   const aerial = put(new THREE.CylinderGeometry(0.07, 0.07, 8.5, 5).rotateX(Math.PI / 2).translate(0, 0, -4.25), chrome, W / 2 - 0.8, -D + 0.8, -H - 0.3)
   aerial.rotation.y = -0.42
   put(new THREE.SphereGeometry(0.2, 6, 4), chrome, W / 2 - 0.8 + Math.sin(0.42) * 8.5, -D + 0.8, -H - 0.3 - Math.cos(0.42) * 8.5)
-
-  // Somebody has left a note on it.
-  const note = stickyNote(lit, ['click', 'for', 'music'], 2.9)
-  note.position.set(W / 2 - 1.75, 0.1, -H + 2.1)
-  note.rotation.y = -0.09
-  group.add(note)
 
   // What the tube shows. Off, it idles: a slow figure of eight that keeps
   // turning over, dim, with a bright spot running round it. On, it draws the
@@ -300,7 +294,7 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
     place({ radio: at, mug: by, shelf }) {
       set.group.position.set(at, -3.4, shelf)
       set.group.rotation.z = 0.1
-      cup.group.position.set(by, -5.6, shelf)
+      cup.group.position.set(by, -3.1, shelf + 0.3)       // on the door's top edge, which stands a little proud of the case behind
       cup.group.rotation.z = -0.5
       steaming.position.copy(cup.group.position)
     },
