@@ -36,6 +36,17 @@ import styles from '../styles/SignupForm.module.css'
   const error = document.querySelector<HTMLElement>('#signup-error')!
   const done = document.querySelector<HTMLElement>('#signup-done')!
 
+  // A different joke address each visit. Picked in the browser because the
+  // home page is built once, ahead of time.
+  const placeholders = [
+    'thegovernment@cornmail.cob',
+    'williamcould@bmail.com',
+    'fastmikey@myhouse.net',
+    'eagle@somelords.com',
+  ]
+  form.querySelector<HTMLInputElement>('#signup-email')!.placeholder =
+    placeholders[Math.floor(Math.random() * placeholders.length)]
+
   form.addEventListener('submit', async e => {
     e.preventDefault()
     const { email, website } = Object.fromEntries(new FormData(form))
