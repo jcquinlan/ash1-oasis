@@ -60,6 +60,8 @@ export function ps2({ sun, window, stove, themes }) {
     const metal = src.metalness > 0.2, shiny = !metal && src.clearcoat > 0.3, clear = src.blending === THREE.CustomBlending
     // Coated card, like a postcard: a band of glare lies across it and slides as the eye moves.
     const coated = !!src.map && src.clearcoatRoughness < 0.15
+    // Where only part of it is coated, as on an instant photo, the glare keeps to that part and is stronger there.
+    const partly = coated && src.clearcoatRoughness < 0.07 ? src.clearcoatMap : null
     // Glitter, where the print's mask is white: each flake flashes at its own places as the eye or the print moves.
     const { glitter, flakes } = src.userData
     const m = new THREE.MeshLambertMaterial({
@@ -69,6 +71,7 @@ export function ps2({ sun, window, stove, themes }) {
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms, leafUniforms)
       if (glitter) Object.assign(shader.uniforms, { uGlitter: { value: glitter }, uFlakes: { value: flakes } })
+      if (partly) shader.uniforms.uCoated = { value: partly }
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'uniform vec3 uSunAt, uStoveAt; varying vec3 vLight; varying vec2 vBall; varying vec2 vEye;\nvoid main() {')
         .replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
@@ -83,6 +86,7 @@ export function ps2({ sun, window, stove, themes }) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', /* glsl */`#include <shadowmap_pars_fragment>
           uniform vec3 uSun, uRoom, uSpill; uniform sampler2D uGloss, uChrome; uniform vec3 uShine;
+          ${partly ? 'uniform sampler2D uCoated;' : ''}
           varying vec3 vLight; varying vec2 vBall; varying vec2 vEye;
           ${glitter ? `uniform sampler2D uGlitter; uniform float uFlakes;
           vec3 sparkle( vec2 uv ) {
@@ -123,13 +127,13 @@ export function ps2({ sun, window, stove, themes }) {
           ${metal ? 'total = mix( total, diffuseColor.rgb * texture2D( uChrome, vBall ).rgb * ( light * .55 + .5 * uShine ), .8 );' : ''}
           ${shiny ? `vec3 shine = texture2D( uGloss, vBall ).rgb * uShine * mix( .5, 1., sunny );
             total = ${clear ? 'vec3( 1. )' : `total + shine * ${src.map ? '.12' : '.6'}`};` : ''}
-          ${coated ? 'float glare = pow( .5 + .5 * sin( vBall.x ), 5. ); total += uShine * vec3( 1., .95, .86 ) * glare * mix( .1, .27, sunny );' : ''}
+          ${coated ? `float glare = pow( .5 + .5 * sin( vBall.x ), 5. ); ${partly ? 'glare = ( glare * 1.35 + .05 ) * texture2D( uCoated, vMapUv ).r;' : ''} total += uShine * vec3( 1., .95, .86 ) * glare * mix( .1, .27, sunny );` : ''}
           ${glitter ? 'total += sparkle( vMapUv ) * texture2D( uGlitter, vMapUv ).r * ( uShine + light ) * .75;' : ''}
           ${shiny && clear ? 'diffuseColor.a = max( diffuseColor.a * .3, shine.r * shine.r * .8 );' : ''}`)
         .replace('#include <lights_fragment_maps>', '')
         .replace('#include <lights_fragment_end>', 'reflectedLight.directDiffuse = total;')
     }
-    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map} ${coated} ${!!glitter}`
+    m.customProgramCacheKey = () => `ps2 ${metal} ${shiny} ${clear} ${!!src.map} ${coated} ${!!partly} ${!!glitter}`
     src.dispose()
     return m
   }

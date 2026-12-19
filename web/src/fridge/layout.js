@@ -99,7 +99,7 @@ export const LAYOUTS = {
       "beanie": { x: 14.38, z: -7.59, r: 2.28 },
       "timer": { x: 15.81, z: -28.15, r: 5.91 },
       "eight-ball": { x: -3.2, z: 9.4, r: 0 },
-      "summer": { x: 12.2, z: 11.4, r: -3 },
+      "summer": { x: 12.2, z: 11.4, r: -4 },
     },
   },
   // Held upright.
@@ -168,5 +168,5 @@ export const MAGNETS = {
   wedding: { kind: 'steel', x: 0, down: 0.5 },
   beanie:  { kind: 'dome',  color: '#e0a526', x: -0.3, down: 1.0 },
   laugh:   { kind: 'dome',  color: '#2f6fa8', x: 0.3,  down: 1.0 },
-  summer:  { kind: 'dome',  color: '#3f7a4c', x: -0.2, down: 0.9 },
+  summer:  { kind: 'dome',  color: '#3f7a4c', x: -2.1, down: 0.6 },
 }

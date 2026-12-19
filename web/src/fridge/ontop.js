@@ -45,25 +45,47 @@ function radio(lit) {
   put(new THREE.BoxGeometry(W + 0.5, D + 0.3, 0.5), cream, 0, -D / 2, -H - 0.2)                     // a lid with a lip
   for (const x of [-1, 1]) for (const y of [-1, 1]) put(new THREE.BoxGeometry(1, 1, 0.4), dark, x * (W / 2 - 1), -D / 2 + y * (D / 2 - 1), -0.2).position.z = 0.02
 
-  // The tube: its picture is lit from inside, so the room's light does not reach it.
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = SCREEN
-  const picture = new THREE.CanvasTexture(canvas)
+  // The tube: its picture is lit from inside, so the room's light does not reach
+  // it. The glass bows out toward you, as old tubes do, and it is not very bright.
+  const canvas = document.createElement('canvas'), glass = document.createElement('canvas')
+  canvas.width = canvas.height = glass.width = glass.height = SCREEN
+  const picture = new THREE.CanvasTexture(glass)
   picture.colorSpace = THREE.SRGBColorSpace
-  const tube = new THREE.Mesh(new THREE.CircleGeometry(TUBE, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: picture }))
-  tube.position.set(tx, 0.03, tz - 0.0)
+  const BOW = 0.5, ball = (TUBE * TUBE + BOW * BOW) / (2 * BOW), cap = Math.asin(TUBE / ball)
+  const bowed = new THREE.SphereGeometry(ball, 20, 5, 0, Math.PI * 2, 0, cap).translate(0, -ball * Math.cos(cap), 0)
+  const spot = bowed.attributes.position
+  for (let i = 0; i < spot.count; i++) bowed.attributes.uv.setXY(i, spot.getX(i) / (TUBE * 2) + 0.5, 0.5 - spot.getZ(i) / (TUBE * 2))
+  const tube = new THREE.Mesh(bowed, new THREE.MeshBasicMaterial({ map: picture }))
+  tube.position.set(tx, 0.03, tz)
   group.add(tube)
+  // What is on the glass itself: darker toward the rim, and a flat grey sheen from the room.
+  const onGlass = glass.getContext('2d')
+  function glaze() {
+    onGlass.globalAlpha = 1
+    onGlass.drawImage(canvas, 0, 0)
+    const rim = onGlass.createRadialGradient(SCREEN / 2, SCREEN / 2, SCREEN * 0.2, SCREEN / 2, SCREEN / 2, SCREEN * 0.52)
+    rim.addColorStop(0, 'rgba(10, 16, 12, 0)'); rim.addColorStop(1, 'rgba(10, 16, 12, 0.7)')
+    onGlass.fillStyle = rim; onGlass.fillRect(0, 0, SCREEN, SCREEN)
+    const sheen = onGlass.createRadialGradient(SCREEN * 0.34, SCREEN * 0.3, 0, SCREEN * 0.34, SCREEN * 0.3, SCREEN * 0.42)
+    sheen.addColorStop(0, 'rgba(196, 204, 190, 0.2)'); sheen.addColorStop(1, 'rgba(196, 204, 190, 0)')
+    onGlass.fillStyle = sheen; onGlass.fillRect(0, 0, SCREEN, SCREEN)
+    picture.needsUpdate = true
+  }
   const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.2, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#3a1410' }))
   lamp.position.set(-W / 2 + 1.15, 0.03, -1.55)
   group.add(lamp)
 
   // Two knobs to turn, a handle to carry it by, and an aerial.
-  const dial = new THREE.CylinderGeometry(0.62, 0.7, 0.7, 10), mark = new THREE.BoxGeometry(0.1, 0.06, 0.5)
+  // Each knob: a dark skirt against the panel, a fluted grip that narrows toward
+  // you, a bright cap, and a line from the cap to the edge to read it by.
+  const skirt = new THREE.CylinderGeometry(0.8, 0.84, 0.16, 16).translate(0, 0.08, 0)
+  const grip = new THREE.CylinderGeometry(0.56, 0.68, 0.62, 12).translate(0, 0.47, 0)
+  const top = new THREE.CylinderGeometry(0.4, 0.4, 0.06, 12).translate(0, 0.8, 0)
+  const mark = new THREE.BoxGeometry(0.11, 0.05, 0.42).translate(0, 0.8, -0.44), tick = new THREE.BoxGeometry(0.11, 0.3, 0.07).translate(0, 0.3, -0.69)
   const knobs = [6.95, 8.75].map(x => {
     const k = new THREE.Group()
-    k.add(solid(dial, knob), solid(mark, cream))
-    k.children[1].position.set(0, 0.36, -0.3)
-    k.position.set(x - W / 2, 0.35, -H + 5.05)
+    k.add(solid(skirt, dark), solid(grip, knob), solid(top, chrome), solid(mark, cream), solid(tick, cream))
+    k.position.set(x - W / 2, 0, -H + 5.05)
     group.add(k)
     return k
   })
@@ -82,7 +104,7 @@ function radio(lit) {
   const POINTS = 40, trace = new Float32Array(POINTS)
   let sweep = 0, swell = 0
   const grid = () => {
-    ctx.strokeStyle = 'rgba(70, 150, 90, 0.22)'; ctx.lineWidth = 1
+    ctx.strokeStyle = 'rgba(96, 150, 110, 0.2)'; ctx.lineWidth = 1
     ctx.beginPath()
     for (let i = 1; i < 4; i++) { ctx.moveTo(i * SCREEN / 4, 0); ctx.lineTo(i * SCREEN / 4, SCREEN); ctx.moveTo(0, i * SCREEN / 4); ctx.lineTo(SCREEN, i * SCREEN / 4) }
     ctx.stroke()
@@ -91,19 +113,19 @@ function radio(lit) {
     lamp.material.color.set(on ? '#ff5a36' : '#3a1410')
     sweep += dt
     const heard = on && listen?.(wave)
-    ctx.fillStyle = `rgba(6, 22, 13, ${heard ? 0.2 : 0.14})`; ctx.fillRect(0, 0, SCREEN, SCREEN)
+    ctx.fillStyle = `rgba(22, 34, 26, ${heard ? 0.2 : 0.14})`; ctx.fillRect(0, 0, SCREEN, SCREEN)
     grid()
     ctx.lineJoin = ctx.lineCap = 'round'
     if (!heard) {
       const at = t => [SCREEN / 2 + Math.sin(t * 2 + sweep * 0.31) * SCREEN * 0.3, SCREEN / 2 + Math.sin(t * 3) * SCREEN * 0.26]
-      ctx.strokeStyle = 'rgba(120, 235, 150, 0.2)'; ctx.lineWidth = 1.6
+      ctx.strokeStyle = 'rgba(140, 214, 160, 0.2)'; ctx.lineWidth = 1.6
       ctx.beginPath()
       for (let i = 0; i <= 96; i++) ctx.lineTo(...at(i / 96 * Math.PI * 2))
       ctx.stroke()
       const [x, y] = at(sweep * 0.9)
-      ctx.fillStyle = on ? '#c9ffd6' : 'rgba(170, 255, 190, 0.8)'
+      ctx.fillStyle = on ? '#cdeed6' : 'rgba(180, 232, 196, 0.8)'
       ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill()
-      picture.needsUpdate = true
+      glaze()
       return
     }
     // Start each sweep where the sound crosses the middle going up, so it does not jump about.
@@ -119,13 +141,13 @@ function radio(lit) {
     }
     swell += (Math.sqrt(loud / POINTS) - swell) * Math.min(1, dt * 4)
     const gain = 0.3 / Math.max(0.12, swell)                      // quiet and loud passages fill about as much of the glass
-    ctx.strokeStyle = '#8dffa6'; ctx.lineWidth = 2.2
+    ctx.strokeStyle = '#9fe3b0'; ctx.lineWidth = 2.2
     ctx.beginPath()
     for (let i = 0; i < POINTS; i++) ctx.lineTo(i * SCREEN / (POINTS - 1), SCREEN / 2 + Math.max(-1, Math.min(1, trace[i] * gain)) * SCREEN * 0.34)
     ctx.stroke()
-    picture.needsUpdate = true
+    glaze()
   }
-  ctx.fillStyle = '#06160d'; ctx.fillRect(0, 0, SCREEN, SCREEN)
+  ctx.fillStyle = '#16221a'; ctx.fillRect(0, 0, SCREEN, SCREEN)
   show(false, null, 0)
   return { group, show, volume: knobs[0], tune: knobs[1] }
 }
