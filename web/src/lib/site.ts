@@ -18,7 +18,7 @@ export const SITE = {
       name: 'hungerquests.com',
       href: 'https://hungerquests.com',
       kind: 'Site',
-      blurb: 'Blurb to come.',
+      blurb: 'A quest guide for a small, recently released game, with how to finish each quest. It is also where I practise SEO and UX.',
     },
   ],
   // Profile URLs (GitHub, LinkedIn...) that tell search engines these

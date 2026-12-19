@@ -13,7 +13,7 @@ const description = 'About James Quinlan: founding engineer at Trove, and maker 
 const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: PERSON }
 ---
 <PageLayout title="About" description={description} path="/about" jsonLd={jsonLd}>
-  <div class={styles.feed}>
+  <div>
     <h1 class={styles.heading}>About</h1>
     <div class="bio">
       <p>
@@ -35,19 +35,18 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
 
 <style>
   .bio {
-    font-size: var(--text-lg);
-    line-height: 1.6;
-    color: var(--fg-base);
-    margin-bottom: var(--space-5);
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    margin-bottom: 1.5rem;
   }
   .bio p {
-    margin: 0 0 var(--space-4);
+    margin: 0 0 1rem;
   }
   .bio a {
-    color: inherit;
+    color: var(--link);
   }
   h2 {
-    font-size: var(--text-xl);
-    margin: var(--space-8) 0 var(--space-3);
+    font-size: 1.25rem;
+    margin: 3rem 0 0.75rem;
   }
 </style>
