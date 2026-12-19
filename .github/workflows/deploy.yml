@@ -15,6 +15,19 @@ permissions:
   packages: write
 
 # =============================================================================
+# ONE DEPLOY AT A TIME
+# =============================================================================
+# Two merges close together used to start two deploys at once. They fought over
+# the server: one would find the other's `docker image prune` running and fail,
+# though the site was fine. Now a second run waits for the first to finish.
+# A running deploy is never cancelled. If a third merge arrives while one waits,
+# GitHub drops the waiting one, which is fine: the newest run deploys master, and
+# master has everything.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+# =============================================================================
 # ENVIRONMENT VARIABLES
 # =============================================================================
 # Define image names once, reference everywhere. The ${{ github.sha }} gives us
