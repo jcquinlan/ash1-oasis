@@ -1,7 +1,6 @@
 ---
-// Who James is, then what he has made. The project list is in lib/site.ts.
+// Who James is, with a link on to what he has made (/links).
 import PageLayout from '../layouts/PageLayout.astro'
-import ProjectList from '../components/ProjectList.astro'
 import SignupForm from '../components/SignupForm.astro'
 import { PERSON } from '../lib/site'
 // The Trove raven, drawn in the colour of the text around it.
@@ -23,6 +22,7 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
         software engineer, amateur woodworker, dad, in Richmond VA. Currently founding engineer
         at <a href="https://thetrove.io">Trove</a>.
       </p>
+      <p><a href="/links">See some stuff I've worked on recently.</a></p>
       <p class="profiles">
         <a href="https://www.linkedin.com/in/james-quinlan-326412114/" aria-label="James on LinkedIn">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
@@ -33,8 +33,6 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
       </p>
     </div>
     <SignupForm />
-    <h2>Things I've made</h2>
-    <ProjectList />
   </div>
 </PageLayout>
 
@@ -65,9 +63,5 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
   .profiles a:last-child :global(svg) {
     width: 40px;
     height: 40px;
-  }
-  h2 {
-    font-size: 1.25rem;
-    margin: 3rem 0 0.75rem;
   }
 </style>
