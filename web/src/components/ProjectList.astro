@@ -1,0 +1,40 @@
+---
+// The projects in lib/site.ts, one row each: name, kind, blurb. The name links
+// to the project.
+import { SITE } from '../lib/site'
+---
+<ul class="projects">
+  {SITE.projects.map(project => (
+    <li>
+      <a href={project.href}>{project.name} ↗</a>
+      <span class="kind">{project.kind}</span>
+      <p>{project.blurb}</p>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .projects {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li {
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--border-base);
+  }
+  a {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--fg-base);
+  }
+  .kind {
+    margin-left: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--fg-subtle);
+  }
+  p {
+    margin: var(--space-1) 0 0;
+    color: var(--fg-muted);
+  }
+</style>

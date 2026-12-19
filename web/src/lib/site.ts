@@ -5,10 +5,21 @@ export const SITE = {
   // Default meta description, shown in search results and link previews.
   // The visible tagline, with its link, is in pages/index.astro.
   description: 'Software and tinkering and art, by James Quinlan. Founding engineer at Trove.',
-  // Apps and other sites, linked from the home page.
-  links: [
-    { label: 'Meridian', href: 'https://meridian.jamescq.com' },
-    { label: 'hungerquests.com', href: 'https://hungerquests.com' },
+  // Everything James has made that a visitor can open. /things and /about
+  // show this list, in this order. To add a project, add an entry here.
+  projects: [
+    {
+      name: 'Meridian',
+      href: 'https://meridian.jamescq.com',
+      kind: 'Game',
+      blurb: 'A 3D maze game that runs in your browser.',
+    },
+    {
+      name: 'hungerquests.com',
+      href: 'https://hungerquests.com',
+      kind: 'Site',
+      blurb: 'Blurb to come.',
+    },
   ],
   // Profile URLs (GitHub, LinkedIn...) that tell search engines these
   // accounts are the same person.
