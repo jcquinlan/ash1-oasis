@@ -15,6 +15,17 @@ export function track(name: string, data?: Record<string, string | number>) {
   window.umami?.track(name, data)
 }
 
+// For things a visitor may do many times on one page, such as moving a fridge
+// magnet: sends the event the first time only, so one keen visitor is one
+// event. The same name with different data counts as a different event.
+const sent = new Set<string>()
+export function trackOnce(name: string, data?: Record<string, string | number>) {
+  const key = name + JSON.stringify(data ?? {})
+  if (sent.has(key)) return
+  sent.add(key)
+  track(name, data)
+}
+
 // The tracker sends nothing from a browser that has this in local storage.
 // Set after a login, so the site owner's own visits don't count.
 export const UMAMI_DISABLED_FLAG = 'umami.disabled'
