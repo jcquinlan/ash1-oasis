@@ -20,7 +20,10 @@ const NAME = [
   { char: 'q', color: '#3f7a4c', r: -3 },
 ]
 const COLORS = ['#c8452f', '#e0a526', '#3f7a4c', '#2f6fa8', '#d0603a', '#8a5a9e']
-const SPARE = 'bdghiklort'
+// The loose letters. With the ones in the name (j a m e s c q) these spell the
+// most silly words for their number: butt, poop, toot, nope, oops, soup, moist,
+// potato, tomato, bonus, pesto, snout, tiptoe.
+const SPARE = 'butdponoteip'
 const WORDS = ['tinker', 'with', 'tiny', 'weird', 'software', 'and', 'the', 'slow', 'moon', 'is', 'a', 'garden', 'we', 'dream', 'of', 'soft', 'machines', 'my', 'coffee', 'sings']
 
 // Everything on the door that is not a photo. Ids must stay the same between
@@ -38,12 +41,13 @@ export const THINGS = [
 // `across` is how many centimetres of kitchen the window is wide, `margin` the
 // strip of room either side, and `fridge` the height of the lower door. The
 // freezer door takes up the window, or is `tallFreezer` tall where that is given.
-// `text` is where the words and the signup go, from the middle of the freezer door.
+// `text` is where the words and the signup go, from the middle of the freezer door,
+// and `textWide` how many centimetres across they may be.
 // `attic` is how far the page scrolls up past that, to what is on top of the fridge.
 export const LAYOUTS = {
   wide: {
     across: 56, margin: 1.7, above: 1.7, attic: 20, fridge: 40, sideHandles: true,
-    letters: 0.65, text: -3.1,
+    letters: 0.65, text: -3.1, textWide: 20,
     measured: -33.82, textEnd: -15.45,
     start: {
       "eye-0": { x: -1.5, z: -6.31, r: 0 },
@@ -58,6 +62,8 @@ export const LAYOUTS = {
       "spare-7": { x: -1.68, z: 29.06, r: -3.06 },
       "spare-8": { x: 6.86, z: 30.22, r: 21.35 },
       "spare-9": { x: 15.26, z: 30.33, r: 23.61 },
+      "spare-10": { x: -14.8, z: 35.1, r: -7 },
+      "spare-11": { x: 2.9, z: 35.6, r: 11 },
       "name-0": { x: -10.82, z: -26.73, r: -5 },
       "name-1": { x: -7.84, z: -26.52, r: 4 },
       "name-2": { x: -3.7, z: -26.81, r: -2 },
@@ -93,6 +99,7 @@ export const LAYOUTS = {
       "beanie": { x: 14.38, z: -7.59, r: 2.28 },
       "timer": { x: 15.81, z: -28.15, r: 5.91 },
       "eight-ball": { x: -3.2, z: 9.4, r: 0 },
+      "summer": { x: 12.2, z: 11.4, r: -4 },
     },
   },
   // Held upright.
@@ -116,6 +123,8 @@ export const LAYOUTS = {
       "spare-7": { x: 0.45, z: 67.66, r: -2.72 },
       "spare-8": { x: 4.21, z: 68.61, r: 18.98 },
       "spare-9": { x: 7.91, z: 68.7, r: 20.99 },
+      "spare-10": { x: -5.4, z: 72.3, r: -9 },
+      "spare-11": { x: 2.3, z: 72.5, r: 12 },
       "beanie": { x: 3.51, z: 54.48, r: 2.64 },
       "word-19": { x: -7.04, z: -11.02, r: -6.12 },
       "word-17": { x: -0.55, z: -7.1, r: 4.21 },
@@ -148,6 +157,7 @@ export const LAYOUTS = {
       "eye-2": { x: -2.73, z: -16.15, r: 3.67 },
       "eye-3": { x: -1, z: -16.07, r: 3.64 },
       "eight-ball": { x: -4.4, z: 28, r: 0 },
+      "summer": { x: 0.6, z: 40.5, r: 2.5 },
     },
   },
 }
@@ -158,4 +168,5 @@ export const MAGNETS = {
   wedding: { kind: 'steel', x: 0, down: 0.5 },
   beanie:  { kind: 'dome',  color: '#e0a526', x: -0.3, down: 1.0 },
   laugh:   { kind: 'dome',  color: '#2f6fa8', x: 0.3,  down: 1.0 },
+  summer:  { kind: 'dome',  color: '#3f7a4c', x: -2.1, down: 0.6 },
 }

@@ -85,63 +85,136 @@ function googlyEye(lit, { r = 1.2 } = {}) {
   }
 }
 
-// ─── Kitchen timer ──────────────────────────────────────────────────────────
+// ─── Pomodoro timer ─────────────────────────────────────────────────────────
+// A chunky clockwork timer in the radio's family: a cream case, a dark face, and
+// one big dial. Wind the dial to a number of minutes and let go: it counts them
+// down, really, rings, and then counts five of rest. A tap winds it to 25, or
+// stops it. Two lamps say which it is doing, and the dial's pointer how long is left.
+const WORK = 25, REST = 5                      // minutes
+const SWEEP = 300                              // degrees the dial turns from 0 to WORK
+const KEPT = 'fridge-timer'                    // where a running timer is remembered, so a reload does not stop it
 function timer(lit) {
-  const R = 2.7
-  const { map } = canvasTexture(6, 6, 100, ctx => {
-    ctx.fillStyle = '#f3eee4'; ctx.fillRect(0, 0, 6, 6)
-    ctx.translate(3, 3); ctx.fillStyle = ctx.strokeStyle = '#3d352e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '600 0.5px Inter, sans-serif'
-    for (let i = 0; i < 60; i++) {
-      const a = i * 6 * Math.PI / 180, long = i % 5 === 0
-      ctx.lineWidth = long ? 0.06 : 0.03
-      ctx.beginPath(); ctx.moveTo(Math.sin(a) * 2.45, -Math.cos(a) * 2.45); ctx.lineTo(Math.sin(a) * (long ? 2.22 : 2.32), -Math.cos(a) * (long ? 2.22 : 2.32)); ctx.stroke()
-      if (i % 10 === 0) ctx.fillText(String(i), Math.sin(a) * 1.86, -Math.cos(a) * 1.86)
+  const W = 6.4, H = 7.5, DEEP = 1.5, DIAL = 0.5            // the dial sits below the middle, under the lamps
+  const mat = props => lit(new THREE.MeshStandardMaterial(props))
+  const cream = mat({ color: '#d8cba8' }), dark = mat({ color: '#2f2a25' }), chrome = mat({ color: '#f1e6d2', metalness: 1 }), red = plastic(lit, '#b5482f')
+  const { map } = canvasTexture(W, H, 64, ctx => {
+    ctx.fillStyle = '#d8cba8'; ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = '#39332d'; ctx.fillRect(0.4, 0.4, W - 0.8, H - 0.8)
+    ctx.fillStyle = ctx.strokeStyle = '#d8cba8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = '700 0.42px Inter, sans-serif'
+    ctx.fillText('WORK', 2.0, 1.2); ctx.fillText('REST', W - 2.0, 1.2)
+    ctx.translate(W / 2, H / 2 + DIAL)
+    ctx.font = '700 0.46px Inter, sans-serif'
+    for (let m = 0; m <= WORK; m++) {                          // a mark for every minute, a number every five
+      const a = m / WORK * SWEEP * Math.PI / 180, long = m % 5 === 0
+      ctx.lineWidth = long ? 0.09 : 0.045
+      ctx.beginPath(); ctx.moveTo(Math.sin(a) * 2.02, -Math.cos(a) * 2.02); ctx.lineTo(Math.sin(a) * (long ? 2.32 : 2.2), -Math.cos(a) * (long ? 2.32 : 2.2)); ctx.stroke()
+      if (long) ctx.fillText(String(m), Math.sin(a) * 2.68, -Math.cos(a) * 2.68)
     }
   })
-  const face = lit(new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.2 }))
-  const body = solid(new THREE.CylinderGeometry(R, R * 1.05, 1.3, 24).translate(0, 0.65, 0), plastic(lit, '#c8452f'))
-  const disc = at(solid(flat(new THREE.CircleGeometry(R * 0.93, 24)), face), 0, 1.31, 0)
-  const geo = disc.geometry, pos = geo.attributes.position
-  for (let i = 0; i < pos.count; i++) geo.attributes.uv.setXY(i, pos.getX(i) / 6 + 0.5, 0.5 - pos.getZ(i) / 6)
-  const knob = group(
-    solid(new THREE.CylinderGeometry(1.15, 1.25, 0.7, 16).translate(0, 0.35, 0), plastic(lit, '#f3eee4')),
-    solid(new THREE.BoxGeometry(0.42, 0.6, 2.5).translate(0, 0.85, 0), plastic(lit, '#c8452f')),
-    solid(new THREE.BoxGeometry(0.16, 0.1, 0.8).translate(0, 1.16, -0.75), plastic(lit, '#f3eee4')))
-  knob.position.y = 1.3
-  const object = new THREE.Group(), inner = group(body, disc, knob)
+  const box = new THREE.BoxGeometry(W, DEEP, H).translate(0, DEEP / 2, 0), uv = box.attributes.uv, pos = box.attributes.position
+  for (let n = 0; n < pos.count; n++) uv.setXY(n, pos.getX(n) / W + 0.5, 0.5 - pos.getZ(n) / H)
+  const body = solid(box, mat({ map }))
+  const lip = solid(new THREE.BoxGeometry(W + 0.3, 0.5, 0.4).translate(0, DEEP / 2 + 0.1, -H / 2 - 0.1), cream)
+  // The dial, built like the radio's knobs, only bigger.
+  const dial = group(
+    solid(new THREE.CylinderGeometry(1.75, 1.82, 0.22, 20).translate(0, 0.11, 0), dark),
+    solid(new THREE.CylinderGeometry(1.3, 1.58, 0.95, 14).translate(0, 0.69, 0), red),
+    solid(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 14).translate(0, 1.2, 0), chrome),
+    solid(new THREE.BoxGeometry(0.2, 0.07, 0.95).translate(0, 1.21, -0.95), cream),
+    solid(new THREE.BoxGeometry(0.2, 0.5, 0.1).translate(0, 0.45, -1.62), cream))
+  dial.position.set(0, DEEP, DIAL)
+  // Two lamps, lit from inside.
+  const lamp = (x, off) => at(new THREE.Mesh(flat(new THREE.CircleGeometry(0.24, 10)), new THREE.MeshBasicMaterial({ color: off })), x, DEEP + 0.02, -H / 2 + 1.2)
+  const working = lamp(-W / 2 + 0.85, '#3a1410'), resting = lamp(W / 2 - 0.85, '#16301c')
+  const object = new THREE.Group(), inner = group(body, lip, dial, working, resting)
   object.add(inner)
 
-  let minutes = 0, from = null, ringing = 0
-  const turn = () => { knob.rotation.y = -minutes * 6 * Math.PI / 180 }
-  const angle = p => Math.atan2(p.x, -p.z) * 180 / Math.PI
+  // What it is doing. `until` is the clock time the phase ends at.
+  let phase = null, until = 0                    // null, 'work' or 'rest'
+  let wound = 0, from = null, notch = 0          // minutes on the dial while a hand is winding it
+  let shown = 0, ringing = 0, beat = null, even = false
+  let hooks = {}
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT))
+    if (kept && kept.until > Date.now() && (kept.phase === 'work' || kept.phase === 'rest')) ({ phase, until } = kept)
+  } catch { /* unreadable or blocked: it starts stopped */ }
+  const keep = () => { try { phase ? localStorage.setItem(KEPT, JSON.stringify({ phase, until })) : localStorage.removeItem(KEPT) } catch { /* private window */ } }
+  const left = () => Math.max(0, (until - Date.now()) / 60000)
+  const light = () => {
+    working.material.color.set(phase === 'work' ? '#ff5a36' : '#3a1410')
+    resting.material.color.set(phase === 'rest' ? '#6dff8a' : '#16301c')
+  }
+  function begin(to, minutes) {
+    phase = to
+    until = Date.now() + minutes * 60000
+    keep(); light(); run()
+  }
+  function stop() {
+    phase = null
+    clearInterval(beat); beat = null
+    keep(); light()
+    hooks.wake?.()
+  }
+  // Once a second while it runs: a tick, and a look at the time.
+  function run() {
+    clearInterval(beat)
+    beat = setInterval(() => {
+      if (!phase) return
+      if (left() > 0) { hooks.tick?.(even = !even); hooks.wake?.(); return }
+      ringing = 2.4
+      hooks.ring?.()
+      hooks.finished?.(phase)
+      if (phase === 'work') begin('rest', REST)
+      else stop()
+      hooks.wake?.()
+    }, 1000)
+  }
+  if (phase) { light(); run() }
+  const angle = p => Math.atan2(p.x, -(p.z - DIAL)) * 180 / Math.PI
+  const onDial = p => Math.hypot(p.x, p.z - DIAL) < 1.9
   return {
-    object, width: R * 2.1, height: R * 2.1, thickness: 1.9,
+    object, width: W, height: H, thickness: DEEP + 1.25,
+    // Who to tell: tick(even), crank(), ring(), started(minutes), finished(phase), wake().
+    listen(to) { hooks = to },
+    dispose() { clearInterval(beat) },
     hold(p) {
-      if (Math.hypot(p.x, p.z) > 1.7) return false
-      from = angle(p); ringing = 0
+      if (!onDial(p)) return false
+      from = angle(p)
+      wound = phase === 'work' ? left() : 0
+      notch = Math.round(wound)
+      ringing = 0
       return true
     },
     drag(p) {
       const now = angle(p)
-      minutes = Math.max(0, Math.min(58, minutes + (((now - from + 540) % 360) - 180) / 6))
+      wound = Math.max(0, Math.min(WORK, wound + (((now - from + 540) % 360) - 180) / (SWEEP / WORK)))
       from = now
-      turn()
+      if (Math.round(wound) !== notch) { notch = Math.round(wound); hooks.crank?.() }
     },
-    letGo() { from = null },
-    tap(p) { if (Math.hypot(p.x, p.z) <= 1.7) minutes = Math.min(58, minutes + 5) },
+    letGo() {
+      if (from === null) return
+      from = null
+      if (notch > 0) { begin('work', notch); hooks.started?.(notch) }
+      else stop()
+    },
+    // A tap on the dial: wound to the full 25 if it was stopped, and stopped if it was going.
+    tap(p) {
+      if (!onDial(p)) return
+      hooks.crank?.()
+      if (phase) stop()
+      else { begin('work', WORK); hooks.started?.(WORK) }
+    },
     step(dt) {
-      if (from === null && minutes > 0) {           // one "minute" a second, so nobody has to wait
-        const before = minutes
-        minutes = Math.max(0, minutes - dt)
-        // It ticks: the knob jumps four times a second instead of gliding.
-        knob.rotation.y = -Math.ceil(minutes * 4) / 4 * 6 * Math.PI / 180
-        if (!minutes && before) ringing = 1.3
-      }
+      const goal = from !== null ? wound : phase ? left() : 0
+      const before = shown
+      shown += (goal - shown) * Math.min(1, dt * (from !== null ? 30 : 9))
+      if (Math.abs(goal - shown) < 0.002) shown = goal
+      dial.rotation.y = -shown / WORK * SWEEP * Math.PI / 180
       ringing = Math.max(0, ringing - dt)
       inner.position.x = Math.sin(ringing * 95) * 0.09 * Math.min(1, ringing * 3)
-      inner.rotation.y = Math.sin(ringing * 80) * 0.07 * Math.min(1, ringing * 3)
-      return minutes > 0 || ringing > 0
+      inner.rotation.y = Math.sin(ringing * 80) * 0.06 * Math.min(1, ringing * 3)
+      return shown !== before || shown !== goal || ringing > 0 || from !== null
     },
   }
 }

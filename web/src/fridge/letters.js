@@ -23,7 +23,7 @@ const STROKES = {
   b: [ring(), line(-1.6, 5.6, -1.6, 0.35)],
   c: [arc(0, 2, 1.6, 48, 312)],
   d: [ring(), line(1.6, 5.6, 1.6, 0.35)],
-  e: [line(-1.5, 1.8, 1.55, 1.8), arc(0, 2, 1.6, -6, 312)],
+  e: [line(-1.65, 2.1, 1.7, 2.1), arc(0, 2.15, 1.75, -2, 276)],      // a little larger than the other round letters, so its eye and mouth stay open
   f: [[...arc(1, 4.6, 1, 60, 180), [0, 3], [0, 0.35]], line(-1, 3.3, 1.1, 3.3)],
   g: [ring(), [[1.6, 3.7], [1.6, 1.6], [1.6, -0.3], ...arc(0.3, -0.5, 1.3, 0, -140)]],
   h: [line(0, 5.6, 0, 0.35), arch(0)],
@@ -37,7 +37,7 @@ const STROKES = {
   p: [ring(), line(-1.6, 3.7, -1.6, -1.7)],
   q: [ring(), line(1.6, 3.7, 1.6, -1.7)],
   r: [line(0, 3.7, 0, 0.35), arc(1.2, 2.45, 1.2, 180, 50)],
-  s: [[...arc(0, 2.88, 0.86, 25, 270, 1.4), ...arc(0, 1.16, 0.86, 78, -155, 1.4)]],
+  s: [[...arc(0.15, 3, 0.95, 35, 90, 1.3), ...arc(0, 3, 0.95, 90, 270, 1.3), ...arc(0, 1.1, 0.95, 90, -90, 1.3), ...arc(-0.15, 1.1, 0.95, -90, -145, 1.3)]],      // larger too, with short ends that stay clear of its middle
   t: [[[0, 5.1], [0, 3], [0, 1.4], ...arc(0.9, 1.25, 0.9, 190, 290)], line(-1.05, 3.5, 1.15, 3.5)],
   u: [[[0, 3.7], [0, 2.4], ...arc(1.2, 1.55, 1.2, 180, 360), [2.4, 2.4], [2.4, 3.7]], line(2.4, 3.7, 2.4, 0.35)],
   v: [line(-1.4, 3.65, 0, 0.4), line(1.4, 3.65, 0, 0.4)],
@@ -67,8 +67,10 @@ function outline(strokes, radius) {
   // The grid starts a little over a square out, never a whole one: its lines must not lie along a straight side of the letter.
   const x0 = Math.min(...xs) - radius - CELL * 1.37, y0 = Math.min(...ys) - radius - CELL * 1.37
   const nx = Math.ceil((Math.max(...xs) + radius - x0) / CELL) + 1, ny = Math.ceil((Math.max(...ys) + radius - y0) / CELL) + 1
-  // Above 0 is inside the letter.
-  const inside = (i, j) => radius - distance(strokes, x0 + i * CELL, y0 + j * CELL)
+  // Above 0 is inside the letter. Worked out once for each corner of the grid, since every square around it asks.
+  const field = new Float32Array((nx + 1) * (ny + 1))
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) field[i + j * (nx + 1)] = radius - distance(strokes, x0 + i * CELL, y0 + j * CELL)
+  const inside = (i, j) => field[i + j * (nx + 1)]
   // Where the edge crosses the grid line from corner a to corner b.
   const crossing = (a, b) => {
     const va = inside(...a), vb = inside(...b), t = va / (va - vb)

@@ -10,7 +10,7 @@ const FINISH = {
   glossy:  { flimsy: 1, roughness: 0.5,  clearcoat: 1,    clearcoatRoughness: 0.25, bumps: 0.05, thickness: 0.045 },
   lustre:  { flimsy: 1.1, roughness: 0.68, clearcoat: 0.18, clearcoatRoughness: 0.34, bumps: 0.22, thickness: 0.045 },
   postcard: { flimsy: 0.7, roughness: 0.4, clearcoat: 1,    clearcoatRoughness: 0.08, bumps: 0.03, thickness: 0.06 },      // coated card
-  instant: { flimsy: 0.6, roughness: 0.55, clearcoat: 1,    clearcoatRoughness: 0.2,  bumps: 0.06, thickness: 0.1, rounded: 0.14 },
+  instant: { flimsy: 0.6, roughness: 0.55, clearcoat: 1,    clearcoatRoughness: 0.05, bumps: 0.06, thickness: 0.1, rounded: 0.14 },      // only its picture is glossy: see the shine map
 }
 // How each print has bent with age: whole-sheet warp, one raised corner (cm).
 const CURL = {
@@ -18,6 +18,7 @@ const CURL = {
   wedding: { warp: 0.24, corner: 0.08, at: [1, -1] },
   beanie:  { warp: 0.22, corner: 0.41, at: [-1, -1] },
   laugh:   { warp: 0.22, corner: 0.46, at: [1, -1] },
+  summer:  { warp: 0.18, corner: 0.36, at: [1, 1] },
 }
 
 export function buildPrints({ scene, lit, anisotropy }) {

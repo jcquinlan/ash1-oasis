@@ -13,9 +13,11 @@ import * as sound from './radio-sound.js'
 import { Door } from './door.js'
 import { landingMark, lay } from './landing.js'
 import { PHONE } from './device.js'
+import { perfReadout } from './perf.js'
 import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
+import { track, trackOnce } from '../scripts/analytics'
 
 const STORE_KEY = 'fridge-v4'                       // the doors are shorter than in v3, so its places would be off them
 const canvas = document.getElementById('desk')
@@ -35,6 +37,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap      // ps2.js does its own softening
 renderer.shadowMap.autoUpdate = false
 const screen = ps2Screen(renderer)
+const perf = new URLSearchParams(location.search).has('perf') && perfReadout(canvas)
 
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(30, 1, 10, 600)
@@ -70,6 +73,12 @@ function buildThings() {
     const object = built.object ?? built.mesh
     const parts = []
     object.traverse(o => o.isMesh && parts.push(o))
+    // The timer is heard, and counted.
+    if (spec.kind === 'timer') built.listen({
+      tick: sound.tock, crank: sound.ratchet, ring: sound.ring, wake,
+      started: minutes => track('pomodoro_started', { minutes }),
+      finished: phase => track('pomodoro_finished', { phase }),
+    })
     return { id: spec.id, spec, ...built, object, parts, relief: reliefOf(object) }
   })
 }
@@ -113,10 +122,24 @@ function startingPlaces() {
   // The words take up more of a narrow door. Whatever was below them is squeezed
   // into the room that is left, so that nothing ends up underneath.
   const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
-  const clear = z => (now > was && z > was && z < 0 ? Math.min(floor, now + (z - was) * (floor - now) / (floor - was)) : z)
+  // It is a thing's top edge that the words would cover, so that is what is moved clear.
+  const half = id => (photos.find(p => p.id === id)?.sheet.height ?? thing(id).height) / 2
+  const clear = (z, id) => {
+    const top = Math.max(was, z - half(id))
+    if (now <= was || z >= 0 || z + half(id) < was) return z
+    return Math.min(floor, z + now + 0.5 + (top - was) * (floor - now - 0.5) / (floor - was) - top)
+  }
+  // And what hangs beside them is moved out sideways, as far as the door allows.
+  const wide = id => (photos.find(p => p.id === id)?.sheet.width ?? thing(id).width) / 2
+  const reach = intro.offsetWidth / view.scale / 2 + 0.3, top = freezerZ(text)
+  const aside = (x, z, id) => {
+    if (z + half(id) < top || z - half(id) > now || Math.abs(x) < wide(id) || Math.abs(x) - wide(id) >= reach) return x
+    const edge = view.width / 2 - (view.sideHandles && x > 0 ? 6.5 : 1) - wide(id)
+    return Math.sign(x) * Math.max(Math.abs(x), Math.min(edge, reach + wide(id)))
+  }
   return Object.fromEntries(Object.entries(start)
     .filter(([id]) => thing(id) || PRINTS.some(p => p.id === id))
-    .map(([id, p]) => [id, { ...p, z: clear(fitted(p.z)) }]))
+    .map(([id, p]) => { const z = fitted(p.z); return [id, { ...p, x: aside(p.x, z, id), z: clear(z, id) }] }))
 }
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { /* unreadable or blocked: start from the default */ }
@@ -131,7 +154,7 @@ function arrange() {
   seen.clear()
   Object.assign(over, { meshes: null, key: null, shown: 0 })      // what the line was around is about to be rebuilt
   screen.outline(0, [])
-  for (const t of things) scene.remove(t.object)
+  for (const t of things) { scene.remove(t.object); t.dispose?.() }
   things = buildThings()
   for (const t of things) scene.add(t.object)
   door = new Door(photos, things)
@@ -164,6 +187,8 @@ function measure() {
     top: -tall, seam: 0, bottom: fridge, sideHandles, start: -tall - above - attic, attic,
   })
   spacer.style.height = `${(fridge + below - view.start) * scale}px`
+  // The words keep to the gap between what hangs either side of them, and wrap sooner on a narrow window.
+  intro.style.maxWidth = layout().textWide ? `${layout().textWide * scale}px` : ''
 }
 // Where a place given from the middle of the freezer door is. Things sit a
 // little closer together on a short door.
@@ -407,6 +432,7 @@ function tick(now) {
   intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY - home())}px`      // it would cover things further down
   screen.draw(scene, camera, stirred)
+  if (perf) perf()
   stirred = moving || !!door.held || !!playing
   if (!stirred && !swaying && unsaved) {
     remember(door.places())
@@ -454,6 +480,8 @@ function rayAt(e) {
   return caster.ray.clone()
 }
 const thing = id => things.find(t => t.id === id)
+// What a thing on the door is called in analytics: photo, letter, word, timer or googlyEye.
+const kindOf = id => thing(id)?.spec.kind ?? 'photo'
 let playing = null                                  // a thing using the finger itself: a pen, a dial
 let press = null                                    // where and when the finger went down
 stage.addEventListener('pointerdown', e => {
@@ -524,13 +552,17 @@ function tap(hit) {
   const toy = thing(hit.id)
   if (toy?.tap) toy.tap(hit)
   else door.flick(hit.id)
+  trackOnce(`fridge_${kindOf(hit.id)}_tapped`)
 }
 function letGo() {
   if (!press) return
   const { hit, far, t } = press, tapped = !far && performance.now() - t < 350
-  if (playing) playing.letGo()
-  else {
+  if (playing) {
+    playing.letGo()
+    if (far) trackOnce(`fridge_${kindOf(hit.id)}_turned`)
+  } else {
     door.release()
+    if (far) trackOnce(`fridge_${kindOf(hit.id)}_moved`)
     remember(door.places())
     unsaved = true
   }
@@ -568,6 +600,7 @@ const hint = (() => {
 })()
 
 putBack.addEventListener('click', () => {
+  trackOnce('fridge_put_back')
   unsaved = false
   markHeld(null)
   if (calm.matches) door.arrange(startingPlaces())
@@ -601,6 +634,7 @@ function switchRadio(on) {
   sound.play(on)
   upTop.switch(on, sound.hear)
   radioSwitch.setAttribute('aria-pressed', on)
+  trackOnce(on ? 'fridge_radio_on' : 'fridge_radio_off')
 }
 // Where the knobs were left is kept between visits. Whether it was on is not: a page may not start playing by itself.
 let knobs = {}
@@ -609,8 +643,8 @@ knobs = sound.restore(knobs)
 const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.stringify(knobs)) } catch { /* private window: it won't be kept */ } }
 const upTop = onTop({
   stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
-  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs() },
-  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs() },
+  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs(); trackOnce('fridge_radio_volume') },
+  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs(); trackOnce('fridge_radio_tuned') },
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
@@ -622,18 +656,42 @@ function setSound(on) {
   soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
   try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
 }
-soundToggle.addEventListener('click', () => setSound(soundToggle.getAttribute('aria-pressed') !== 'true'))
+soundToggle.addEventListener('click', () => {
+  const on = soundToggle.getAttribute('aria-pressed') !== 'true'
+  setSound(on)
+  trackOnce(on ? 'fridge_sound_on' : 'fridge_sound_off')
+})
 try { if (localStorage.getItem('fridge-sound') === 'off') setSound(false) } catch { /* blocked: sound stays on */ }
 
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
+const rayThrough = (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize())
+const SHY = 0.22                                    // how close to a magnet's edge a crayon gets, cm
 const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
-  onChange: () => { putBack.hidden = false },
+  onChange: () => { putBack.hidden = false; trackOnce('fridge_crayon_drawn') },
   onTake: meshes => { screen.outline(1, meshes); screen.outlineStrength(1, 0.75); wake(false) },
   onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
+  // A magnet stands off the door, so a crayon cannot mark right up to its edge.
+  // Looked for along the line of sight, since that is how the edge is seen.
+  byMagnet(x, z, on) {
+    for (const p of photos) {
+      const it = door.items.get(p.id), at = toWorld(it, p.magnet.x, p.magnet.z)
+      if (!it.away && Math.hypot(x - at.x, z - at.z) < p.magnet.radius + SHY) return true
+    }
+    for (const t of things) {
+      const it = door.items.get(t.id)
+      if (t.id === on || it.away || Math.hypot(x - it.x, z - it.z) > it.reach + SHY) continue
+      for (const [dx, dz] of [[SHY, 0], [-SHY, 0], [0, SHY], [0, -SHY]]) {
+        const ray = rayThrough(x + dx, z + dz)
+        waxRay.set(ray.origin, ray.direction)
+        if (waxRay.intersectObject(t.object, true).length) return true
+      }
+    }
+    return false
+  },
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
-  rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),
+  rayThrough,
   // What a ray hits on the door, and how far its front is from the door there.
   pick(ray) {
     // A letter is not the box around it. Wax beside one belongs to what is behind it.
@@ -669,3 +727,4 @@ history.scrollRestoration = 'manual'               // it always opens on the fre
 scrollTo(0, home())
 arrive()
 document.documentElement.dataset.fridge = 'on'
+trackOnce('fridge_shown', { layout: shape() })

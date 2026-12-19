@@ -66,6 +66,10 @@ html[data-fridge][data-theme="dark"] { background: #2b3547; }
 [data-fridge][data-theme="dark"] #intro { color: #fff; }
 [data-fridge] #intro a:hover { color: inherit; text-decoration-thickness: 2px; }
 [data-fridge] #intro p, [data-fridge] #intro nav { font-size: clamp(0.9375rem, 1.15vw, 2.1rem); }
+/* main.js narrows it to fit between the photos, so the line and the links may wrap. */
+[data-fridge] #intro p { text-wrap: balance; }
+[data-fridge] #intro nav { flex-wrap: wrap; justify-content: center; }
+[data-fridge] #intro { box-sizing: border-box; justify-items: center; }
 [data-fridge] #intro nav { padding: 0; gap: 0.5em 1.75em; }
 
 /* The signup, under the links. */
