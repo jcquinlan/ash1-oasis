@@ -17,7 +17,7 @@ import { perfReadout } from './perf.js'
 import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
-import { trackOnce } from '../scripts/analytics'
+import { track, trackOnce } from '../scripts/analytics'
 
 const STORE_KEY = 'fridge-v4'                       // the doors are shorter than in v3, so its places would be off them
 const canvas = document.getElementById('desk')
@@ -73,6 +73,12 @@ function buildThings() {
     const object = built.object ?? built.mesh
     const parts = []
     object.traverse(o => o.isMesh && parts.push(o))
+    // The timer is heard, and counted.
+    if (spec.kind === 'timer') built.listen({
+      tick: sound.tock, crank: sound.ratchet, ring: sound.ring, wake,
+      started: minutes => track('pomodoro_started', { minutes }),
+      finished: phase => track('pomodoro_finished', { phase }),
+    })
     return { id: spec.id, spec, ...built, object, parts, relief: reliefOf(object) }
   })
 }
@@ -148,7 +154,7 @@ function arrange() {
   seen.clear()
   Object.assign(over, { meshes: null, key: null, shown: 0 })      // what the line was around is about to be rebuilt
   screen.outline(0, [])
-  for (const t of things) scene.remove(t.object)
+  for (const t of things) { scene.remove(t.object); t.dispose?.() }
   things = buildThings()
   for (const t of things) scene.add(t.object)
   door = new Door(photos, things)
