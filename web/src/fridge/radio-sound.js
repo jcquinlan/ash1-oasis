@@ -12,7 +12,7 @@ export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 let made = null, loud = VOLUME, close = 1, muted = false
 let station = Math.floor(Math.random() * Math.max(1, TRACKS.length))      // which track it is tuned to. It counts on past the last
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
-const level = () => LOUDEST * loud ** 2 * (0.4 + 0.6 * close)
+const level = () => LOUDEST * loud ** 2 * (0.14 + 0.86 * close * close)
 
 function make() {
   const audio = new AudioContext(), player = new Audio()
@@ -61,7 +61,7 @@ function make() {
   dull.connect(room)
   room.connect(walls).connect(out)
   return {
-    audio, player, volume, scope, hiss, out, away, speaker: low,
+    audio, player, volume, scope, hiss, out, away, speaker: low, treble: high, walls: wet,
     retune(by) { station += by; cue() },
   }
 }
@@ -161,7 +161,12 @@ export function tune(by) {
 // How near the listener is, 0 for the far end of the kitchen and 1 for right beside it.
 export function near(by) {
   close = by
-  if (made && !made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.3)
+  if (!made) return
+  const { audio, player, volume, treble, walls } = made
+  if (!player.paused) volume.gain.setTargetAtTime(level(), audio.currentTime, 0.3)
+  // From further off the top goes first, and more of what arrives has come off the walls.
+  treble.frequency.setTargetAtTime(900 + 2700 * by, audio.currentTime, 0.3)
+  walls.gain.setTargetAtTime(0.3 + 0.9 * (1 - by), audio.currentTime, 0.3)
 }
 // Fills `into` with the sound going out now. Returns whether there is any.
 export function hear(into) {

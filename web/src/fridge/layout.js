@@ -33,7 +33,6 @@ export const THINGS = [
   ...[...SPARE].map((char, n) => ({ id: `spare-${n}`, kind: 'letter', char, color: COLORS[(n * 5 + 1) % 6] })),
   ...WORDS.map((text, n) => ({ id: `word-${n}`, kind: 'word', text })),
   { id: 'timer', kind: 'timer' },
-  { id: 'eight-ball', kind: 'eightBall' },
   { id: 'eye-0', kind: 'googlyEye', r: 1.35 }, { id: 'eye-1', kind: 'googlyEye', r: 1.2 },
   { id: 'eye-2', kind: 'googlyEye', r: 0.75 }, { id: 'eye-3', kind: 'googlyEye', r: 0.75 },
 ]
@@ -98,7 +97,6 @@ export const LAYOUTS = {
       "wedding": { x: -16.8, z: -2.42, r: -0.09 },
       "beanie": { x: 14.38, z: -7.59, r: 2.28 },
       "timer": { x: 15.81, z: -28.15, r: 5.91 },
-      "eight-ball": { x: -3.2, z: 9.4, r: 0 },
       "summer": { x: 12.2, z: 11.4, r: -4 },
     },
   },
@@ -156,7 +154,6 @@ export const LAYOUTS = {
       "laugh": { x: -4.4, z: -14.63, r: 0.62 },
       "eye-2": { x: -2.73, z: -16.15, r: 3.67 },
       "eye-3": { x: -1, z: -16.07, r: 3.64 },
-      "eight-ball": { x: -4.4, z: 28, r: 0 },
       "summer": { x: 0.6, z: 40.5, r: 2.5 },
     },
   },
