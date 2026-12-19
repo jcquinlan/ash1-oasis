@@ -37,13 +37,19 @@ const jsonLd = [
   <Fragment slot="head">
     {photos.map(({ href, media }) => <link rel="preload" as="image" href={href} media={media} />)}
   </Fragment>
-  <!-- Holds the page back while the fridge loads, and gives up on it after a while. -->
+  <!-- Holds the page back while the fridge loads, and gives up on it after a while.
+       Coming back from another page, the fridge is already built (see the end of
+       this file), and this may run again, so it leaves that alone. -->
   <script is:inline>
-    document.documentElement.dataset.fridge = 'loading'
-    setTimeout(function() {
-      if (document.documentElement.dataset.fridge === 'loading') delete document.documentElement.dataset.fridge
-    }, 10000)
+    if (!window.fridgeBuilt) {
+      document.documentElement.dataset.fridge = 'loading'
+      setTimeout(function() {
+        if (document.documentElement.dataset.fridge === 'loading') delete document.documentElement.dataset.fridge
+      }, 10000)
+    }
   </script>
+  <!-- Everything the fridge draws on or listens to is in here, so that it can be kept whole. -->
+  <div id="fridge">
   <!-- Named by a label, not by text, so "Loading" is not the first word a search engine reads. -->
   <div id="fridge-loading" role="status" aria-label="Loading"><i></i><i></i><i></i></div>
   <canvas id="desk" aria-hidden="true"></canvas>
@@ -86,8 +92,13 @@ const jsonLd = [
     </div>
     <p id="about-fridge">A fridge door covered in photos, letter magnets and knick-knacks you can pick up and play with.</p>
   </main>
+  </div>
   <script>
     import { trackOnce } from '../scripts/analytics'
+
+    declare global {
+      interface Window { fridgeBuilt?: boolean }
+    }
 
     document.querySelector('#theme-toggle')!.addEventListener('click', () => {
       const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
@@ -95,9 +106,26 @@ const jsonLd = [
       document.documentElement.dataset.theme = theme
       localStorage.setItem('jamescq-theme', theme)
     })
-    import('../fridge/main.js').catch(error => {
+    import('../fridge/main.js').then(() => { window.fridgeBuilt = true }).catch(error => {
       console.error('The fridge could not be drawn, so this is the plain page.', error)
       delete document.documentElement.dataset.fridge
+    })
+
+    // Pages change without reloading, and this script runs once. So the fridge is
+    // built once too: going to another page takes it off the screen but it is kept
+    // here, as it was left, and coming back puts it in place of the new, empty copy.
+    const fridge = document.getElementById('fridge')!
+    let scrolled = 0
+    document.addEventListener('astro:before-swap', () => { if (fridge.isConnected) scrolled = scrollY })
+    document.addEventListener('astro:after-swap', () => {
+      const fresh = document.getElementById('fridge')
+      if (!fresh || fresh === fridge) return
+      fresh.replaceWith(fridge)
+      if (window.fridgeBuilt) document.documentElement.dataset.fridge = 'on'
+    })
+    // Back where they were on the door, once the fridge has measured itself again.
+    document.addEventListener('astro:page-load', () => {
+      if (fridge.isConnected && scrolled) requestAnimationFrame(() => scrollTo(0, scrolled))
     })
   </script>
 </BaseLayout>

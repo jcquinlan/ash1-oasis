@@ -284,6 +284,7 @@ function refit() {
   door.arrange(Object.fromEntries(Object.entries(door.places()).map(([id, p]) => [id, { ...p, x: within(p.x, -side, side), z: within(p.z, top + 2, bottom - 2) }])))
 }
 function frame() {
+  if (!stage.isConnected) return                   // on another page. Coming back changes the stage's size, which calls this
   const was = view.scale && scrollY / view.scale       // how far down the fridge, which a new size should not change
   measure()
   if (was !== undefined && Math.abs(scrollY - was * view.scale) > 1) scrollTo(0, was * view.scale)
@@ -404,6 +405,7 @@ function wake(stir = true) {
   requestAnimationFrame(tick)
 }
 function tick(now) {
+  if (!stage.isConnected) return void (running = false)      // on another page: nothing to draw, though the radio may play on
   const quiet = !stirred && !nudged && lean.x === lean.goal
   if (quiet && now - last < STILL) return requestAnimationFrame(tick)
   // A longer gap at rest is the browser holding back a page nobody can see, not a slow device.
@@ -614,7 +616,10 @@ putBack.addEventListener('click', () => {
 })
 // The toggle itself is in pages/index.astro.
 new MutationObserver(() => { dress(); wake() }).observe(document.documentElement, { attributeFilter: ['data-theme'] })
-phone.addEventListener('change', () => {
+let reshaped = false                                // the layout changed while on another page
+function reshape() {
+  reshaped = !stage.isConnected
+  if (reshaped) return
   // Whatever was in the hand goes back where it was last saved. Letting go of it
   // properly would save this layout's places under the other one's name.
   forget()
@@ -626,7 +631,8 @@ phone.addEventListener('change', () => {
   measure()
   arrange()
   frame()
-})
+}
+phone.addEventListener('change', reshape)
 // A phone can take the graphics away from a page in the background.
 canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() })
 
@@ -634,15 +640,11 @@ canvas.addEventListener('webglcontextrestored', () => { builtFor = ''; frame() }
 const radioSwitch = document.getElementById('radio-switch')
 function switchRadio(on) {
   sound.clunk(on)
-  sound.play(on)
-  upTop.switch(on, sound.hear)
-  radioSwitch.setAttribute('aria-pressed', on)
+  sound.play(on)                                    // showSound, below, hears of it and moves the switch
   trackOnce(on ? 'fridge_radio_on' : 'fridge_radio_off')
 }
-// Where the knobs were left is kept between visits. Whether it was on is not: a page may not start playing by itself.
-let knobs = {}
-try { knobs = JSON.parse(localStorage.getItem('fridge-radio')) || {} } catch { /* unreadable or blocked: they start where they start */ }
-knobs = sound.restore(knobs)
+// Where the knobs were left is kept between visits.
+const knobs = sound.knobs()
 const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.stringify(knobs)) } catch { /* private window: it won't be kept */ } }
 const upTop = onTop({
   stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
@@ -653,18 +655,25 @@ radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
 // One switch for every sound the page makes, kept between visits.
 const soundToggle = document.getElementById('sound-toggle')
-function setSound(on) {
-  sound.mute(!on)
-  soundToggle.setAttribute('aria-pressed', on)
-  soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
-  try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
-}
 soundToggle.addEventListener('click', () => {
-  const on = soundToggle.getAttribute('aria-pressed') !== 'true'
-  setSound(on)
+  const on = sound.silenced()
+  sound.mute(!on)
   trackOnce(on ? 'fridge_sound_on' : 'fridge_sound_off')
 })
-try { if (localStorage.getItem('fridge-sound') === 'off') setSound(false) } catch { /* blocked: sound stays on */ }
+// The radio can also be switched, and the sound silenced, from the header of
+// another page (components/Header.astro). Either way, this shows how things are.
+function showSound() {
+  const on = !sound.silenced()
+  soundToggle.setAttribute('aria-pressed', on)
+  soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
+  if (upTop.on !== sound.playing()) {
+    upTop.switch(sound.playing(), sound.hear)
+    radioSwitch.setAttribute('aria-pressed', sound.playing())
+    wake()
+  }
+}
+addEventListener('radio', showSound)
+showSound()
 
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
 const rayThrough = (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize())
@@ -726,7 +735,7 @@ window.fridgeLayout = () => {
 measure()
 arrange()
 dress(warm)
-new ResizeObserver(frame).observe(stage)
+new ResizeObserver(() => (reshaped ? reshape() : frame())).observe(stage)
 frame()
 history.scrollRestoration = 'manual'               // it always opens on the freezer door
 scrollTo(0, home())

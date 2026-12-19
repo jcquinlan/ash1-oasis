@@ -3,16 +3,33 @@
 // coming back), and the clicks of its switch and knobs.
 // Nothing here is fetched or started until the radio is first touched.
 //
+// The radio outlives the page that started it: the site changes pages without
+// reloading (ClientRouter in layouts/BaseLayout.astro), so this file runs once
+// and its music carries on. Away from the fridge it is heard through a wall.
+// Whenever it is switched or silenced, `window` gets a "radio" event, which is
+// how the fridge and the button in the site's header keep up with each other.
+//
 // The music is every file in ./music. See CREDITS.md there for where it is from.
 
 const TRACKS = Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))
 const LOUDEST = 0.3                           // with the knob all the way up. Still a radio across a room
 export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
-let made = null, loud = VOLUME, close = 1, muted = false
+const WALL = { above: 420, gain: 1.2 }        // through a wall: nothing above this many Hz, and turned up a little, since so little is left
+
+let made = null, loud = VOLUME, close = 1, muted = false, walled = false
 let station = Math.floor(Math.random() * Math.max(1, TRACKS.length))      // which track it is tuned to. It counts on past the last
+// Where things were left on an earlier visit. Whether it was playing is not kept: a page may not start playing by itself.
+try {
+  const kept = JSON.parse(localStorage.getItem('fridge-radio')) || {}
+  if (kept.volume >= 0 && kept.volume <= 1) loud = kept.volume
+  if (Number.isInteger(kept.station)) station = kept.station
+  muted = localStorage.getItem('fridge-sound') === 'off'
+} catch { /* unreadable or blocked: it starts where it starts */ }
+const tell = () => dispatchEvent(new Event('radio'))
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
-const level = () => LOUDEST * loud ** 2 * (0.14 + 0.86 * close * close)
+// From another page it is the same wherever on the fridge they were when they left.
+const level = () => LOUDEST * loud ** 2 * (walled ? 0.5 : 0.14 + 0.86 * close * close)
 
 function make() {
   const audio = new AudioContext(), player = new Audio()
@@ -43,10 +60,19 @@ function make() {
   volume.gain.value = 0
   scope.fftSize = 256
 
-  audio.createMediaElementSource(player).connect(low).connect(honk).connect(high).connect(drive)
+  // The same music twice: as it is in the kitchen, and as it is from the next
+  // room, where only the low end gets through the wall. One is heard at a time.
+  const music = audio.createMediaElementSource(player), here = audio.createGain(), wall = audio.createGain()
+  const dull1 = audio.createBiquadFilter(), dull2 = audio.createBiquadFilter()
+  dull1.type = dull2.type = 'lowpass'; dull1.frequency.value = dull2.frequency.value = WALL.above
+  here.gain.value = walled ? 0 : 1
+  wall.gain.value = walled ? WALL.gain : 0
+  music.connect(low).connect(honk).connect(high).connect(drive)
   drive.connect(scope)
-  drive.connect(volume)
-  drive.connect(room).connect(wet).connect(volume)
+  drive.connect(here)
+  drive.connect(room).connect(wet).connect(here)
+  here.connect(volume)
+  music.connect(dull1).connect(dull2).connect(wall).connect(volume)
   // Everything goes out through here, so one switch silences the lot.
   const out = audio.createGain()
   out.gain.value = muted ? 0 : 1
@@ -61,7 +87,7 @@ function make() {
   dull.connect(room)
   room.connect(walls).connect(out)
   return {
-    audio, player, volume, scope, hiss, out, away, speaker: low, treble: high, walls: wet,
+    audio, player, volume, scope, hiss, out, away, here, wall, speaker: low, treble: high, walls: wet,
     retune(by) { station += by; cue() },
   }
 }
@@ -86,6 +112,18 @@ export function play(on) {
   if (on && TRACKS.length) player.play().catch(error => console.error('The radio could not play.', error))
   else player.pause()
   volume.gain.setTargetAtTime(on ? level() : 0, audio.currentTime, 0.08)
+  tell()
+}
+// Whether the music is on, and whether everything is silenced.
+export const playing = () => !!made && !made.player.paused
+export const silenced = () => muted
+// The listener has left the kitchen for another page, or come back.
+export function nextRoom(gone) {
+  walled = gone
+  if (!made) return
+  if (!made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.15)
+  made.here.gain.setTargetAtTime(gone ? 0 : 1, made.audio.currentTime, 0.15)
+  made.wall.gain.setTargetAtTime(gone ? WALL.gain : 0, made.audio.currentTime, 0.15)
 }
 // The switch itself: a rocker going over, with the thump of the case behind it.
 export function clunk(on) {
@@ -98,17 +136,16 @@ export function click(firm) {
   radio().audio.resume()
   tick({ pitch: 3400, sharp: 2, lasts: 0.012, loud: 0.02 + 0.03 * firm })
 }
-// Silences everything here, or lets it be heard again. The radio carries on playing to itself.
+// Silences everything here, or lets it be heard again, and keeps that between visits.
+// The radio carries on playing to itself.
 export function mute(to) {
   muted = to
   if (made) made.out.gain.setTargetAtTime(to ? 0 : 1, made.audio.currentTime, 0.02)
+  try { localStorage.setItem('fridge-sound', to ? 'off' : 'on') } catch { /* private window: it won't be kept */ }
+  tell()
 }
-// Where the knobs were left on an earlier visit. Call it before anything plays.
-export function restore(kept) {
-  if (kept.volume >= 0 && kept.volume <= 1) loud = kept.volume
-  if (Number.isInteger(kept.station)) station = kept.station
-  return { volume: loud, station }
-}
+// Where the knobs are: as left on an earlier visit, until they are turned.
+export const knobs = () => ({ volume: loud, station })
 // ─── The timer ──────────────────────────────────────────────────────────────
 // Its escapement: tick, then tock a little lower. Quiet.
 export function tock(even) {
