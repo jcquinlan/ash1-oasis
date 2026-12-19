@@ -64,7 +64,8 @@ function distance(strokes, x, y) {
 // straight piece, running between the points where it crosses the square's sides.
 function outline(strokes, radius) {
   const all = strokes.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1])
-  const x0 = Math.min(...xs) - radius - CELL, y0 = Math.min(...ys) - radius - CELL
+  // The grid starts a little over a square out, never a whole one: its lines must not lie along a straight side of the letter.
+  const x0 = Math.min(...xs) - radius - CELL * 1.37, y0 = Math.min(...ys) - radius - CELL * 1.37
   const nx = Math.ceil((Math.max(...xs) + radius - x0) / CELL) + 1, ny = Math.ceil((Math.max(...ys) + radius - y0) / CELL) + 1
   // Above 0 is inside the letter.
   const inside = (i, j) => radius - distance(strokes, x0 + i * CELL, y0 + j * CELL)
@@ -99,9 +100,20 @@ function outline(strokes, radius) {
   return path.toShapes(true)
 }
 
-// A letter as a flat slab between two heights.
-const slab = (strokes, radius, from, to) =>
-  new THREE.ExtrudeGeometry(outline(strokes, radius), { depth: to - from, bevelEnabled: false }).translate(0, 0, from)
+// A letter as a flat slab between two heights. Along a straight side the
+// triangles of its face can come out with no area; those are left out, since
+// they have no direction to face and would be lit as garbage.
+function slab(strokes, radius, from, to) {
+  const all = new THREE.ExtrudeGeometry(outline(strokes, radius), { depth: to - from, bevelEnabled: false }).translate(0, 0, from).attributes.position
+  const kept = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3())
+  for (let i = 0; i < all.count; i += 3) {
+    a.fromBufferAttribute(all, i); b.fromBufferAttribute(all, i + 1); c.fromBufferAttribute(all, i + 2)
+    if (new THREE.Triangle(a, b, c).getArea() > 1e-6) kept.push(...a.toArray(), ...b.toArray(), ...c.toArray())
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(kept, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
 
 // `card` is the white magnet, `print` the coloured letter on its face.
 export function letterGeometry(char) {
