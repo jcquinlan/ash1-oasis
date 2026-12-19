@@ -12,7 +12,8 @@ export const SITE = {
       name: 'Meridian',
       href: 'https://meridian.jamescq.com',
       kind: 'Game',
-      blurb: 'A 3D maze game that runs in your browser.',
+      blurb:
+        "The latest form of a game idea I've been chewing on for a couple of years. I pick it up every few months, make a lot of progress, then put it down to simmer. The aim is to capture some of the pacing and flow of a WoW Mythic+ run. The demo is in whatever state I last left it.",
     },
     {
       name: 'hungerquests.com',
