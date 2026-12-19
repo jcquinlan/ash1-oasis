@@ -86,54 +86,103 @@ function googlyEye(lit, { r = 1.2 } = {}) {
 }
 
 // ─── Pomodoro timer ─────────────────────────────────────────────────────────
-// A chunky clockwork timer in the radio's family: a cream case, a dark face, and
-// one big dial. Wind the dial to a number of minutes and let go: it counts them
-// down, really, rings, and then counts five of rest. A tap winds it to 25, or
-// stops it. Two lamps say which it is doing, and the dial's pointer how long is left.
-const WORK = 25, REST = 5                      // minutes
-const SWEEP = 300                              // degrees the dial turns from 0 to WORK
+// A flip clock in the radio's family: a cream case, and four dark cards that
+// show the minutes and seconds left. Press it and it counts 25 minutes down,
+// really, rings, and then counts five of rest. Press it again to stop it. The
+// wheel on its side sets the minutes, and two lamps say which it is doing.
+const WORK = 25, REST = 5, MOST = 60           // minutes
+const FLIP = 0.22                              // seconds a card takes to fall
+const ROLL = 0.3                               // centimetres the wheel is rolled for each minute
 const KEPT = 'fridge-timer'                    // where a running timer is remembered, so a reload does not stop it
 function timer(lit) {
-  const W = 6.4, H = 7.5, DEEP = 1.5, DIAL = 0.5            // the dial sits below the middle, under the lamps
+  const BW = 7, BH = 4.6, DEEP = 1.5                        // the case
+  const BAR = 0.35, WHEEL = 0.45                            // how far the bar and the wheel stick out of it
+  const W = BW + WHEEL, H = BH + BAR
+  const CW = 1.2, CH = 2, CARDS = [-2.2, -0.85, 0.85, 2.2], ROW = -0.65  // the cards, and where they sit on the case
   const mat = props => lit(new THREE.MeshStandardMaterial(props))
-  const cream = mat({ color: '#d8cba8' }), dark = mat({ color: '#2f2a25' }), chrome = mat({ color: '#f1e6d2', metalness: 1 }), red = plastic(lit, '#b5482f')
-  const { map } = canvasTexture(W, H, 64, ctx => {
-    ctx.fillStyle = '#d8cba8'; ctx.fillRect(0, 0, W, H)
-    ctx.fillStyle = '#39332d'; ctx.fillRect(0.4, 0.4, W - 0.8, H - 0.8)
-    ctx.fillStyle = ctx.strokeStyle = '#d8cba8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    ctx.font = '700 0.42px Inter, sans-serif'
-    ctx.fillText('WORK', 2.0, 1.2); ctx.fillText('REST', W - 2.0, 1.2)
-    ctx.translate(W / 2, H / 2 + DIAL)
-    ctx.font = '700 0.46px Inter, sans-serif'
-    for (let m = 0; m <= WORK; m++) {                          // a mark for every minute, a number every five
-      const a = m / WORK * SWEEP * Math.PI / 180, long = m % 5 === 0
-      ctx.lineWidth = long ? 0.09 : 0.045
-      ctx.beginPath(); ctx.moveTo(Math.sin(a) * 2.02, -Math.cos(a) * 2.02); ctx.lineTo(Math.sin(a) * (long ? 2.32 : 2.2), -Math.cos(a) * (long ? 2.32 : 2.2)); ctx.stroke()
-      if (long) ctx.fillText(String(m), Math.sin(a) * 2.68, -Math.cos(a) * 2.68)
-    }
+  const cream = mat({ color: '#d8cba8' }), ribbed = mat({ color: '#2f2a25', flatShading: true })
+  const { map } = canvasTexture(BW, BH, 64, ctx => {
+    ctx.fillStyle = '#d8cba8'; ctx.fillRect(0, 0, BW, BH)
+    ctx.fillStyle = '#39332d'; ctx.fillRect(0.35, BH / 2 + ROW - CH / 2 - 0.3, BW - 0.7, CH + 0.6)
+    ctx.fillStyle = '#d8cba8'
+    for (const z of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(BW / 2, BH / 2 + ROW + z, 0.12, 0, Math.PI * 2); ctx.fill() }
+    ctx.fillStyle = '#39332d'; ctx.textBaseline = 'middle'
+    ctx.font = '700 0.38px Inter, sans-serif'
+    ctx.fillText('WORK', 1.9, 4); ctx.fillText('REST', 4.4, 4)
   })
-  const box = new THREE.BoxGeometry(W, DEEP, H).translate(0, DEEP / 2, 0), uv = box.attributes.uv, pos = box.attributes.position
-  for (let n = 0; n < pos.count; n++) uv.setXY(n, pos.getX(n) / W + 0.5, 0.5 - pos.getZ(n) / H)
+  const box = new THREE.BoxGeometry(BW, DEEP, BH).translate(0, DEEP / 2, 0), uv = box.attributes.uv, pos = box.attributes.position
+  for (let n = 0; n < pos.count; n++) uv.setXY(n, pos.getX(n) / BW + 0.5, 0.5 - pos.getZ(n) / BH)
   const body = solid(box, mat({ map }))
-  const lip = solid(new THREE.BoxGeometry(W + 0.3, 0.5, 0.4).translate(0, DEEP / 2 + 0.1, -H / 2 - 0.1), cream)
-  // The dial, built like the radio's knobs, only bigger.
-  const dial = group(
-    solid(new THREE.CylinderGeometry(1.75, 1.82, 0.22, 20).translate(0, 0.11, 0), dark),
-    solid(new THREE.CylinderGeometry(1.3, 1.58, 0.95, 14).translate(0, 0.69, 0), red),
-    solid(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 14).translate(0, 1.2, 0), chrome),
-    solid(new THREE.BoxGeometry(0.2, 0.07, 0.95).translate(0, 1.21, -0.95), cream),
-    solid(new THREE.BoxGeometry(0.2, 0.5, 0.1).translate(0, 0.45, -1.62), cream))
-  dial.position.set(0, DEEP, DIAL)
+  const bar = solid(new THREE.BoxGeometry(BW * 0.7, DEEP * 0.7, 0.6).translate(0, DEEP * 0.35, -BH / 2 - BAR + 0.3), cream)
+  const wheel = at(solid(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 12).rotateZ(Math.PI / 2), ribbed), BW / 2 + WHEEL - 0.25, DEEP - 0.45, ROW)
   // Two lamps, lit from inside.
-  const lamp = (x, off) => at(new THREE.Mesh(flat(new THREE.CircleGeometry(0.24, 10)), new THREE.MeshBasicMaterial({ color: off })), x, DEEP + 0.02, -H / 2 + 1.2)
-  const working = lamp(-W / 2 + 0.85, '#3a1410'), resting = lamp(W / 2 - 0.85, '#16301c')
-  const object = new THREE.Group(), inner = group(body, lip, dial, working, resting)
-  object.add(inner)
+  const lamp = (x, off) => at(new THREE.Mesh(flat(new THREE.CircleGeometry(0.22, 10)), new THREE.MeshBasicMaterial({ color: off })), x, DEEP + 0.02, 1.68)
+  const working = lamp(-1.95, '#3a1410'), resting = lamp(0.55, '#16301c')
+
+  // The cards. All ten digits are printed in a row on one sheet, and each half
+  // of a card looks at half of one of them. A card is an upper half, a lower
+  // half, and a flap that lies on the upper half until it falls onto the lower.
+  const { map: digits } = canvasTexture(CW * 10, CH, 96, ctx => {
+    ctx.fillStyle = '#26221e'; ctx.fillRect(0, 0, CW * 10, CH)
+    ctx.fillStyle = '#e9dfc4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.font = `700 ${CH * 0.8}px Inter, sans-serif`
+    for (let d = 0; d < 10; d++) ctx.fillText(String(d), (d + 0.5) * CW, CH / 2 + 0.08)
+    ctx.fillStyle = '#12100e'; ctx.fillRect(0, CH / 2 - 0.025, CW * 10, 0.05)
+  })
+  const paper = mat({ map: digits, roughness: 0.7, side: THREE.DoubleSide })
+  const half = z => new THREE.Mesh(flat(new THREE.PlaneGeometry(CW, CH / 2)).translate(0, 0, z), paper)
+  // Which digit a half shows, and how much of it: `far` and `near` are how high
+  // up the digit its far and near edges are, from 0 at its foot to 1 at its top.
+  function print(mesh, digit, far, near) {
+    const uv = mesh.geometry.attributes.uv
+    uv.setXY(0, digit / 10, far); uv.setXY(1, (digit + 1) / 10, far)
+    uv.setXY(2, digit / 10, near); uv.setXY(3, (digit + 1) / 10, near)
+    uv.needsUpdate = true
+  }
+  const cards = CARDS.map(x => {
+    const card = { upper: half(-CH / 4), lower: half(CH / 4), flap: half(-CH / 4), is: null, to: null, t: 0 }
+    card.flap.position.y = 0.01
+    card.all = at(group(card.upper, card.lower, card.flap), x, DEEP + 0.02, ROW)
+    return card
+  })
+  // Moves a card on toward a digit, and says whether it is still falling.
+  function turn(card, digit, dt) {
+    if (card.to === null) {
+      if (card.is === digit) return false
+      if (card.is === null) {                      // the first time, it is simply there
+        for (const top of [card.upper, card.flap]) print(top, digit, 1, 0.5)
+        print(card.lower, digit, 0.5, 0)
+        card.is = digit
+        return false
+      }
+      card.to = digit
+      card.t = 0
+      print(card.upper, digit, 1, 0.5)
+    }
+    // The flap carries the top of the old digit on its front and the bottom of
+    // the new one on its back, so it changes over as it passes upright.
+    card.t = Math.min(1, card.t + dt / FLIP)
+    if (card.t < 0.5) print(card.flap, card.is, 1, 0.5)
+    else print(card.flap, card.to, 0, 0.5)
+    card.flap.rotation.x = card.t * Math.PI
+    if (card.t < 1) return true
+    print(card.lower, card.to, 0.5, 0)
+    print(card.flap, card.to, 1, 0.5)
+    card.flap.rotation.x = 0
+    card.is = card.to
+    card.to = null
+    return false
+  }
+
+  // The case is a little off the middle, to leave room for the bar and the wheel.
+  const inner = group(body, bar, wheel, working, resting, ...cards.map(card => card.all))
+  const object = new THREE.Group().add(at(new THREE.Group().add(inner), -WHEEL / 2, 0, BAR / 2))
 
   // What it is doing. `until` is the clock time the phase ends at.
   let phase = null, until = 0                    // null, 'work' or 'rest'
-  let wound = 0, from = null, notch = 0          // minutes on the dial while a hand is winding it
-  let shown = 0, ringing = 0, beat = null, even = false
+  let set = WORK                                 // minutes the next round of work will be
+  let wound = 0, from = null                     // minutes on the wheel while a finger is rolling it, and where that finger was
+  let ringing = 0, pressed = 0, beat = null, even = false
   let hooks = {}
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT))
@@ -141,6 +190,11 @@ function timer(lit) {
   } catch { /* unreadable or blocked: it starts stopped */ }
   const keep = () => { try { phase ? localStorage.setItem(KEPT, JSON.stringify({ phase, until })) : localStorage.removeItem(KEPT) } catch { /* private window */ } }
   const left = () => Math.max(0, (until - Date.now()) / 60000)
+  // The four digits it should be showing: the time left, or the minutes it is set to.
+  const reading = () => {
+    const seconds = phase ? Math.ceil(left() * 60) : set * 60, m = Math.floor(seconds / 60), s = seconds % 60
+    return [Math.floor(m / 10), m % 10, Math.floor(s / 10), s % 10]
+  }
   const light = () => {
     working.material.color.set(phase === 'work' ? '#ff5a36' : '#3a1410')
     resting.material.color.set(phase === 'rest' ? '#6dff8a' : '#16301c')
@@ -149,6 +203,7 @@ function timer(lit) {
     phase = to
     until = Date.now() + minutes * 60000
     keep(); light(); run()
+    hooks.wake?.()
   }
   function stop() {
     phase = null
@@ -167,54 +222,55 @@ function timer(lit) {
       hooks.finished?.(phase)
       if (phase === 'work') begin('rest', REST)
       else stop()
-      hooks.wake?.()
     }, 1000)
   }
   if (phase) { light(); run() }
-  const angle = p => Math.atan2(p.x, -(p.z - DIAL)) * 180 / Math.PI
-  const onDial = p => Math.hypot(p.x, p.z - DIAL) < 1.9
+  cards.forEach((card, n) => turn(card, reading()[n], 0))
+  const onWheel = p => p.x > W / 2 - WHEEL - 0.7 && Math.abs(p.z - BAR / 2 - ROW) < 1.3
   return {
-    object, width: W, height: H, thickness: DEEP + 1.25,
+    object, width: W, height: H, thickness: DEEP + 0.4,
     // Who to tell: tick(even), crank(), ring(), started(minutes), finished(phase), wake().
     listen(to) { hooks = to },
     dispose() { clearInterval(beat) },
+    // Only the wheel keeps the finger. Anywhere else, the clock is picked up like any other thing.
     hold(p) {
-      if (!onDial(p)) return false
-      from = angle(p)
-      wound = phase === 'work' ? left() : 0
-      notch = Math.round(wound)
-      ringing = 0
+      if (!onWheel(p)) return false
+      from = p.z
+      wound = phase === 'work' ? Math.round(left()) : set
       return true
     },
+    // Rolling the wheel up adds minutes: to the round under way, or else to the next one.
     drag(p) {
-      const now = angle(p)
-      wound = Math.max(0, Math.min(WORK, wound + (((now - from + 540) % 360) - 180) / (SWEEP / WORK)))
-      from = now
-      if (Math.round(wound) !== notch) { notch = Math.round(wound); hooks.crank?.() }
+      const before = Math.round(wound)
+      wound = Math.max(1, Math.min(MOST, wound + (from - p.z) / ROLL))
+      from = p.z
+      const minutes = Math.round(wound)
+      if (minutes === before) return
+      wheel.rotation.x -= (minutes - before) * 0.4
+      hooks.crank?.()
+      if (phase === 'work') { until = Date.now() + minutes * 60000; keep() }
+      else set = minutes
     },
-    letGo() {
-      if (from === null) return
-      from = null
-      if (notch > 0) { begin('work', notch); hooks.started?.(notch) }
-      else stop()
-    },
-    // A tap on the dial: wound to the full 25 if it was stopped, and stopped if it was going.
+    letGo() { from = null },
+    // A tap anywhere but the wheel presses the bar: it starts if it was stopped, and stops if it was going.
     tap(p) {
-      if (!onDial(p)) return
+      if (onWheel(p)) return
+      pressed = 0.15
+      ringing = 0
       hooks.crank?.()
       if (phase) stop()
-      else { begin('work', WORK); hooks.started?.(WORK) }
+      else { begin('work', set); hooks.started?.(set) }
     },
     step(dt) {
-      const goal = from !== null ? wound : phase ? left() : 0
-      const before = shown
-      shown += (goal - shown) * Math.min(1, dt * (from !== null ? 30 : 9))
-      if (Math.abs(goal - shown) < 0.002) shown = goal
-      dial.rotation.y = -shown / WORK * SWEEP * Math.PI / 180
+      const now = reading()
+      let falling = false
+      cards.forEach((card, n) => { if (turn(card, now[n], dt)) falling = true })
+      pressed = Math.max(0, pressed - dt)
+      bar.position.z = pressed > 0 ? 0.2 : 0
       ringing = Math.max(0, ringing - dt)
       inner.position.x = Math.sin(ringing * 95) * 0.09 * Math.min(1, ringing * 3)
       inner.rotation.y = Math.sin(ringing * 80) * 0.06 * Math.min(1, ringing * 3)
-      return shown !== before || shown !== goal || ringing > 0 || from !== null
+      return falling || pressed > 0 || ringing > 0 || from !== null
     },
   }
 }
