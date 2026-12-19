@@ -136,14 +136,14 @@ function arrange() {
   for (const t of things) scene.add(t.object)
   door = new Door(photos, things)
   const start = startingPlaces(), mine = saved[shape()]
-  const complete = mine && Object.keys(start).every(id => mine[id])
   // Only what this layout has: an older visit may remember things since removed.
-  const kept = complete && Object.fromEntries(Object.entries(mine).filter(([id]) => id in start))
-  door.arrange(kept ?? start)
+  // And anything added since goes where it starts, on top.
+  const kept = mine && { ...Object.fromEntries(Object.entries(mine).filter(([id]) => id in start)), ...Object.fromEntries(Object.entries(start).filter(([id]) => !mine[id])) }
+  door.arrange(kept || start)
   for (const t of [...photos, ...things]) for (const part of t.parts) part.visible = !door.items.get(t.id).away
   markHeld(null)
   marks.spread(shape(), { across: layout().across, top: phone.matches ? -37 : -41, bottom: layout().fridge + 10 })
-  putBack.hidden = !complete && !marks.drawn()
+  putBack.hidden = !mine && !marks.drawn()
   if (import.meta.env.DEV) window.photoDesk = { pile: door, camera, scene, renderer, wake }      // for poking at it
 }
 
@@ -602,10 +602,15 @@ function switchRadio(on) {
   upTop.switch(on, sound.hear)
   radioSwitch.setAttribute('aria-pressed', on)
 }
+// Where the knobs were left is kept between visits. Whether it was on is not: a page may not start playing by itself.
+let knobs = {}
+try { knobs = JSON.parse(localStorage.getItem('fridge-radio')) || {} } catch { /* unreadable or blocked: they start where they start */ }
+knobs = sound.restore(knobs)
+const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.stringify(knobs)) } catch { /* private window: it won't be kept */ } }
 const upTop = onTop({
-  stage, scene, lit, rayAt, wake, onSwitch: switchRadio, volume: sound.VOLUME,
-  onVolume: v => { sound.volume(v); sound.click(0.25) },
-  onTune: by => { sound.tune(by); sound.click(0.5) },
+  stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
+  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs() },
+  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs() },
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
