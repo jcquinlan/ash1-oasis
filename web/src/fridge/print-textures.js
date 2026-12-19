@@ -79,7 +79,7 @@ export async function loadPrint(spec, anisotropy) {
 
   // Where the surface is shiny. Instant film is glossy only over the picture.
   const [shine, sctx] = canvasOf(card.width / 4, card.height / 4)
-  sctx.fillStyle = kind === 'instant' ? '#303030' : '#fff'
+  sctx.fillStyle = kind === 'instant' ? '#000' : '#fff'
   sctx.fillRect(0, 0, shine.width, shine.height)
   sctx.fillStyle = '#fff'
   sctx.fillRect(...pic.map(v => v / 4))
