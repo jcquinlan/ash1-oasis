@@ -16,6 +16,7 @@ import { PHONE } from './device.js'
 import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
+import { trackOnce } from '../scripts/analytics'
 
 const STORE_KEY = 'fridge-v4'                       // the doors are shorter than in v3, so its places would be off them
 const canvas = document.getElementById('desk')
@@ -454,6 +455,8 @@ function rayAt(e) {
   return caster.ray.clone()
 }
 const thing = id => things.find(t => t.id === id)
+// What a thing on the door is called in analytics: photo, letter, word, timer or googlyEye.
+const kindOf = id => thing(id)?.spec.kind ?? 'photo'
 let playing = null                                  // a thing using the finger itself: a pen, a dial
 let press = null                                    // where and when the finger went down
 stage.addEventListener('pointerdown', e => {
@@ -524,13 +527,17 @@ function tap(hit) {
   const toy = thing(hit.id)
   if (toy?.tap) toy.tap(hit)
   else door.flick(hit.id)
+  trackOnce(`fridge_${kindOf(hit.id)}_tapped`)
 }
 function letGo() {
   if (!press) return
   const { hit, far, t } = press, tapped = !far && performance.now() - t < 350
-  if (playing) playing.letGo()
-  else {
+  if (playing) {
+    playing.letGo()
+    if (far) trackOnce(`fridge_${kindOf(hit.id)}_turned`)
+  } else {
     door.release()
+    if (far) trackOnce(`fridge_${kindOf(hit.id)}_moved`)
     remember(door.places())
     unsaved = true
   }
@@ -568,6 +575,7 @@ const hint = (() => {
 })()
 
 putBack.addEventListener('click', () => {
+  trackOnce('fridge_put_back')
   unsaved = false
   markHeld(null)
   if (calm.matches) door.arrange(startingPlaces())
@@ -601,6 +609,7 @@ function switchRadio(on) {
   sound.play(on)
   upTop.switch(on, sound.hear)
   radioSwitch.setAttribute('aria-pressed', on)
+  trackOnce(on ? 'fridge_radio_on' : 'fridge_radio_off')
 }
 // Where the knobs were left is kept between visits. Whether it was on is not: a page may not start playing by itself.
 let knobs = {}
@@ -609,8 +618,8 @@ knobs = sound.restore(knobs)
 const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.stringify(knobs)) } catch { /* private window: it won't be kept */ } }
 const upTop = onTop({
   stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
-  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs() },
-  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs() },
+  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs(); trackOnce('fridge_radio_volume') },
+  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs(); trackOnce('fridge_radio_tuned') },
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
@@ -622,14 +631,18 @@ function setSound(on) {
   soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
   try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
 }
-soundToggle.addEventListener('click', () => setSound(soundToggle.getAttribute('aria-pressed') !== 'true'))
+soundToggle.addEventListener('click', () => {
+  const on = soundToggle.getAttribute('aria-pressed') !== 'true'
+  setSound(on)
+  trackOnce(on ? 'fridge_sound_on' : 'fridge_sound_off')
+})
 try { if (localStorage.getItem('fridge-sound') === 'off') setSound(false) } catch { /* blocked: sound stays on */ }
 
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
 const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
-  onChange: () => { putBack.hidden = false },
+  onChange: () => { putBack.hidden = false; trackOnce('fridge_crayon_drawn') },
   onTake: meshes => { screen.outline(1, meshes); screen.outlineStrength(1, 0.75); wake(false) },
   onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
@@ -669,3 +682,4 @@ history.scrollRestoration = 'manual'               // it always opens on the fre
 scrollTo(0, home())
 arrive()
 document.documentElement.dataset.fridge = 'on'
+trackOnce('fridge_shown', { layout: shape() })

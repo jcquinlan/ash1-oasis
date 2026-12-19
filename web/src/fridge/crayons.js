@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { solid, stickyNote } from './models.js'
 import { dice, facing, painted } from './surfaces.js'
+import { trackOnce } from '../scripts/analytics'
 
 // A box of crayons on the kitchen floor. Click it to take one. It floats at the
 // cursor and touches down to draw, on the door or on whatever is on the door.
@@ -299,6 +300,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
 
   function take(n) {
     held = n
+    trackOnce('fridge_crayon_picked', { color: CRAYONS[n][0] })
     onTake(partOf(n))
     wax.color.set(CRAYONS[n][1])
     stage.classList.add('crayon')

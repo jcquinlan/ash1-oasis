@@ -76,8 +76,11 @@ const jsonLd = [
     <p id="about-fridge">A fridge door covered in photos, letter magnets and knick-knacks you can pick up and play with.</p>
   </main>
   <script>
+    import { trackOnce } from '../scripts/analytics'
+
     document.querySelector('#theme-toggle')!.addEventListener('click', () => {
       const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+      trackOnce('theme_switched', { theme })
       document.documentElement.dataset.theme = theme
       localStorage.setItem('jamescq-theme', theme)
     })
