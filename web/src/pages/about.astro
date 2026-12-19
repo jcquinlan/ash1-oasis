@@ -4,6 +4,8 @@ import PageLayout from '../layouts/PageLayout.astro'
 import ProjectList from '../components/ProjectList.astro'
 import SignupForm from '../components/SignupForm.astro'
 import { PERSON } from '../lib/site'
+// The Trove raven, drawn in the colour of the text around it.
+import troveRaven from '../assets/trove-raven.svg?raw'
 import styles from '../styles/BlogFeedPage.module.css'
 
 export const prerender = true
@@ -25,14 +27,13 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
         where I write about how it got made. If you want to hear when something new goes up, leave
         your email.
       </p>
-      <!-- The Trove link becomes the Trove logo once James sends the file. -->
       <p class="profiles">
         <a href="https://www.linkedin.com/in/james-quinlan-326412114/" aria-label="James on LinkedIn">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1.5 7.5v9h3v-9zM7 5.2a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zm3.5 4.3v9h3v-4.8c0-1.3.7-2 1.6-2s1.4.7 1.4 2v4.8h3v-5.4c0-2.5-1.4-3.9-3.3-3.9-1.2 0-2.1.5-2.7 1.4V9.5z" />
           </svg>
         </a>
-        <a href="https://thetrove.io/u/james-quinlan">My Trove profile ↗</a>
+        <a href="https://thetrove.io/u/james-quinlan" aria-label="James on Trove"><Fragment set:html={troveRaven} /></a>
       </p>
     </div>
     <SignupForm />
@@ -58,8 +59,16 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
     align-items: center;
     gap: 1rem;
   }
-  .profiles svg {
+  /* :global because the raven is pasted in as HTML, which Astro does not scope. */
+  .profiles :global(svg) {
     display: block;
+    width: 28px;
+    height: 28px;
+  }
+  /* The raven has empty space around it in its file, so it is drawn larger to match. */
+  .profiles a:last-child :global(svg) {
+    width: 40px;
+    height: 40px;
   }
   h2 {
     font-size: 1.25rem;
