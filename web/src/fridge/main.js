@@ -107,18 +107,16 @@ function markHeld(id) {
 
 // ─── Arrangement ────────────────────────────────────────────────────────────
 function startingPlaces() {
-  const { places, freezer, name, letters } = layout()
-  const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * letters
-  const total = row.reduce((sum, l) => sum + l.width + gap, -gap)
-  let x = -total / 2
-  const word = row.map((l, n) => {
-    const place = { x: x + l.width / 2, z: freezerZ(name.z) - l.middle + (1.9 + (n % 2 ? 0.25 : -0.2)) * letters, r: l.spec.r }
-    x += l.width + gap
-    return [l.id, place]
-  })
-  const up = Object.fromEntries(Object.entries(freezer).map(([id, p]) => [id, { ...p, z: freezerZ(p.z) }]))
-  const all = { ...up, ...places, ...Object.fromEntries(word) }
-  return Object.fromEntries(Object.entries(all).filter(([id]) => thing(id) || PRINTS.some(p => p.id === id)))
+  const { start, measured } = layout()
+  // A place on the freezer keeps its place on a freezer of another height.
+  const fitted = z => (z < 0 ? freezerZ((z - measured / 2) / freezerSpread(measured)) : z)
+  // The words take up more of a narrow door. Whatever was below them is squeezed
+  // into the room that is left, so that nothing ends up underneath.
+  const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
+  const clear = z => (now > was && z > was && z < 0 ? Math.min(floor, now + (z - was) * (floor - now) / (floor - was)) : z)
+  return Object.fromEntries(Object.entries(start)
+    .filter(([id]) => thing(id) || PRINTS.some(p => p.id === id))
+    .map(([id, p]) => [id, { ...p, z: clear(fitted(p.z)) }]))
 }
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { /* unreadable or blocked: start from the default */ }
@@ -169,7 +167,8 @@ function measure() {
 }
 // Where a place given from the middle of the freezer door is. Things sit a
 // little closer together on a short door.
-const freezerZ = z => view.top / 2 + z * Math.max(0.86, Math.min(1.2, -view.top / 30))
+const freezerSpread = top => Math.max(0.86, Math.min(1.2, -top / 30))
+const freezerZ = z => view.top / 2 + z * freezerSpread(view.top)
 
 // The camera leans a little toward the mouse, as a head would. Centimetres.
 // It only ever answers the hand, so Reduce Motion makes it smaller and keeps it.
@@ -247,7 +246,7 @@ function furnish() {
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
   marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
-  upTop.place({ radio: -2.7, mug: 6.1, shelf: view.top - 0.3 })      // together, in the middle
+  upTop.place({ radio: view.sideHandles ? -3.6 : -3.9, mug: view.sideHandles ? 8.2 : 6.8, shelf: view.top - 0.3 })      // together, in the middle
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.

@@ -10,6 +10,7 @@ import { facing, painted } from './surfaces.js'
 
 const UPRIGHT = -Math.PI / 2                  // turns a lathe's up into the fridge's up
 const W = 10, D = 7, H = 7.4                  // the radio's case, cm
+const BIG = 1.4                               // how much bigger than that the radio and the mug are built
 const TUBE = 2.35                             // the round screen's radius
 const SCREEN = 96                             // its picture, pixels across
 
@@ -205,6 +206,7 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
   tag.position.x = -0.55
   steaming.add(wisps, tag)
   scene.add(set.group, cup.group, steaming)
+  for (const g of [set.group, cup.group, steaming]) g.scale.setScalar(BIG)
   let on = false, listen = null
 
   // Which part of the radio is under the pointer: a knob, its case, or nothing.
@@ -267,9 +269,9 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
     // Where on the fridge they go: x across, and `shelf`, the top of the fridge.
     // Neither was put down square.
     place({ radio: at, mug: by, shelf }) {
-      set.group.position.set(at, -2.6, shelf)
+      set.group.position.set(at, -3.4, shelf)
       set.group.rotation.z = 0.1
-      cup.group.position.set(by, -4.4, shelf)
+      cup.group.position.set(by, -5.6, shelf)
       cup.group.rotation.z = -0.5
       steaming.position.copy(cup.group.position)
     },
