@@ -209,7 +209,7 @@ function steam() {
         vec2 p = vUv * vec2( 9., 11. ) - vec2( 0., uTime * .9 );
         float wisps = .78 + .22 * ( sin( p.x * 1.7 + sin( p.y * 1.3 ) ) + sin( p.y * 2.3 - p.x * .9 ) ) * .5;
         float a = smoothstep( .03, .95, texture2D( uSteam, vUv ).r ) * wisps;
-        a *= smoothstep( 0., .06, vUv.x ) * smoothstep( 1., .94, vUv.x ) * smoothstep( 1., .82, vUv.y );
+        a *= smoothstep( 0., .06, vUv.x ) * smoothstep( 1., .94, vUv.x ) * smoothstep( 1., .82, vUv.y ) * smoothstep( 0., .035, vUv.y );
         gl_FragColor = vec4( uTint, a * uThick );
       }`,
   })
@@ -282,7 +282,8 @@ const TURN = 0.022                            // radians a knob turns for each p
 export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5, station: tuned = 0 }) {
   const set = radio(lit), cup = mug(lit), vapour = steam(), { wisps, uniforms } = vapour
   const caster = new THREE.Raycaster()
-  wisps.position.set(0, 0.2, -cup.top - STEAM.tall / 2 + 0.4)
+  // It stands behind the middle of the mug, from the rim up, so the near lip is always in front of it.
+  wisps.position.set(0, -cup.R * 0.45, -cup.top - STEAM.tall / 2 + 0.06)
   const steaming = new THREE.Group()               // the steam rises from the mug, but does not turn with it
   const tag = teaTag(lit, cup)
   tag.position.x = -0.55
