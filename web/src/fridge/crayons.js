@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { solid, stickyNote } from './models.js'
+import { solid } from './models.js'
 import { dice, facing, painted } from './surfaces.js'
 import { trackOnce } from '../scripts/analytics'
 
@@ -62,10 +62,6 @@ function crayonBox(lit) {
   lying.rotation.y = -Math.PI / 2 - 0.05        // on its side, not quite square to the floor
   lying.position.set(-H / 2, 0, -W / 2 - 0.1)
   box.add(lying)
-  const note = stickyNote(lit, ['absolutely', 'no drawing', 'on the', 'fridge'], 4.2)      // which is on the box, not the fridge
-  note.position.set(-0.9, D / 2 + 0.12, -4.9)
-  note.rotation.y = 0.1
-  box.add(note)
   for (const [n, x, y, turn] of SPILLED) {
     const [body, wrap] = crayonShape(), fallen = new THREE.Group()
     fallen.add(solid(body, mat({ color: CRAYONS[n][1] })), solid(wrap, mat({ color: '#f3ead2' })))
@@ -219,10 +215,12 @@ function film(lit, wax, w, h) {
 // for a print, or { object, width, height, thickness, order() } for anything
 // else, each with the feel of it: gloss, paper or plastic. onDoor(x, z): whether
 // that place is on the fridge's doors, which is as far as a crayon will mark.
+// byMagnet(x, z, on): whether that place on the door is hard up against a magnet
+// other than the thing `on`, where a crayon's tip cannot get.
 // onTake(meshes): that crayon, in the box or on the floor, is the one in the
 // hand now, or none is if there are no meshes. press(id, x, z): the tip is pushing on that thing there, or on nothing
 // with no id. wake(): draw a frame. onChange(): something was drawn.
-export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, onDoor, press, wake, onChange, onTake }) {
+export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, onDoor, byMagnet, press, wake, onChange, onTake }) {
   const box = crayonBox(lit), caster = new THREE.Raycaster(), { crayon, wax } = crayonInHand(lit)
   scene.add(box, crayon)
   let kept = {}
@@ -350,7 +348,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     since += dt
     const hit = pick(rayThrough(tip.x, tip.z))
     const on = hit?.id, x = +(hit ? hit.x : tip.x).toFixed(2), z = +(hit ? hit.z : tip.z).toFixed(2)
-    if (!hit && !onDoor(x, z)) {                                 // off the fridge: there is nothing there to draw on
+    if ((!hit && !onDoor(x, z)) || byMagnet(tip.x, tip.z, on)) {      // off the fridge, or tight against a magnet: the tip cannot reach
       press()
       finish()
       return

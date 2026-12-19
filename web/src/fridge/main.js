@@ -655,14 +655,34 @@ soundToggle.addEventListener('click', () => {
 try { if (localStorage.getItem('fridge-sound') === 'off') setSound(false) } catch { /* blocked: sound stays on */ }
 
 const COATED = ['glossy', 'postcard', 'instant']      // prints a crayon slides on. The rest are bare paper
+const rayThrough = (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize())
+const SHY = 0.22                                    // how close to a magnet's edge a crayon gets, cm
 const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
   onChange: () => { putBack.hidden = false; trackOnce('fridge_crayon_drawn') },
   onTake: meshes => { screen.outline(1, meshes); screen.outlineStrength(1, 0.75); wake(false) },
   onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
+  // A magnet stands off the door, so a crayon cannot mark right up to its edge.
+  // Looked for along the line of sight, since that is how the edge is seen.
+  byMagnet(x, z, on) {
+    for (const p of photos) {
+      const it = door.items.get(p.id), at = toWorld(it, p.magnet.x, p.magnet.z)
+      if (!it.away && Math.hypot(x - at.x, z - at.z) < p.magnet.radius + SHY) return true
+    }
+    for (const t of things) {
+      const it = door.items.get(t.id)
+      if (t.id === on || it.away || Math.hypot(x - it.x, z - it.z) > it.reach + SHY) continue
+      for (const [dx, dz] of [[SHY, 0], [-SHY, 0], [0, SHY], [0, -SHY]]) {
+        const ray = rayThrough(x + dx, z + dz)
+        waxRay.set(ray.origin, ray.direction)
+        if (waxRay.intersectObject(t.object, true).length) return true
+      }
+    }
+    return false
+  },
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
-  rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),
+  rayThrough,
   // What a ray hits on the door, and how far its front is from the door there.
   pick(ray) {
     // A letter is not the box around it. Wax beside one belongs to what is behind it.
