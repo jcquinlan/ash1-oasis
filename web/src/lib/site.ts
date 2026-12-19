@@ -5,14 +5,30 @@ export const SITE = {
   // Default meta description, shown in search results and link previews.
   // The visible tagline, with its link, is in pages/index.astro.
   description: 'Software and tinkering and art, by James Quinlan. Founding engineer at Trove.',
-  // Apps and other sites, linked from the home page.
-  links: [
-    { label: 'Meridian', href: 'https://meridian.jamescq.com' },
-    { label: 'hungerquests.com', href: 'https://hungerquests.com' },
+  // Everything James has made that a visitor can open. /links and /about
+  // show this list, in this order. To add a project, add an entry here.
+  projects: [
+    {
+      name: 'Meridian',
+      href: 'https://meridian.jamescq.com',
+      kind: 'Game',
+      // James's own words. Keep them as he wrote them.
+      blurb: `Meridian is the latest form of a game idea I've been chewing on for the last couple years. I pick it back up every couple months and make enormous progress on it before putting it back down to simmer in my backbrain for awhile. Loosely, my hope is to capture some of what WoW Mythic+ feels like, in terms of pacing and flow, and I'm starting to get some of that fun coming through. So, it'll be nice to see what progress I'll make on it soon! Who knows what the hell the state of the "demo" is at the moment you're reading this, but I hope it's not trash!`,
+    },
+    {
+      name: 'hungerquests.com',
+      href: 'https://hungerquests.com',
+      kind: 'Site',
+      blurb: 'A quest guide for a small, recently released game, with how to finish each quest. It is also where I practise SEO and UX.',
+    },
   ],
   // Profile URLs (GitHub, LinkedIn...) that tell search engines these
   // accounts are the same person.
-  sameAs: ['https://github.com/jcquinlan'],
+  sameAs: [
+    'https://github.com/jcquinlan',
+    'https://www.linkedin.com/in/james-quinlan-326412114/',
+    'https://thetrove.io/u/james-quinlan',
+  ],
 }
 
 // schema.org description of James, reused as the author of every post.

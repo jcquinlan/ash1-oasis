@@ -1,0 +1,29 @@
+---
+// Every project, with a blurb for each. The list is in lib/site.ts.
+import PageLayout from '../layouts/PageLayout.astro'
+import ProjectList from '../components/ProjectList.astro'
+import { SITE, PERSON } from '../lib/site'
+import styles from '../styles/BlogFeedPage.module.css'
+
+export const prerender = true
+
+const description = 'Games, apps and toys made by James Quinlan, with a link to each.'
+
+// Tells search engines what each project is and who made it.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Links',
+  itemListElement: SITE.projects.map((project, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    item: { '@type': 'CreativeWork', name: project.name, url: project.href, description: project.blurb, creator: PERSON },
+  })),
+}
+---
+<PageLayout title="Links" description={description} path="/links" jsonLd={jsonLd}>
+  <div>
+    <h1 class={styles.heading}>Links</h1>
+    <ProjectList />
+  </div>
+</PageLayout>
