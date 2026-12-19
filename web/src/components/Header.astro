@@ -1,18 +1,15 @@
 ---
-// Header of the public pages: site name and theme toggle. The signed-in app has
-// its own, in app/Layout.tsx, and shares these styles. Sign-in is not linked
-// from here on purpose; the page is at /login.
-import styles from '../app/Layout.module.css'
-import toggle from '../app/ui/components/ThemeToggle/ThemeToggle.module.css'
+// Header of the public pages: site name and theme toggle. Sign-in is not
+// linked from here on purpose; the page is at /login.
+import styles from '../styles/PageLayout.module.css'
 ---
 <header class={styles.header}>
-  <a href="/" class={styles.title}>jamescq</a>
-  <div class={styles.headerActions}>
-    <button id="theme-toggle" type="button" class={toggle.toggle}>
-      <svg data-icon="light" class={toggle.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <a id="wordmark" href="/" class={styles.wordmark} aria-label="jamescq, home">{[...'jamescq'].map(letter => <span>{letter}</span>)}</a>
+  <button id="theme-toggle" type="button" class:list={['slip', styles.toggle]}>
+      <svg data-icon="light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
       </svg>
-      <svg data-icon="dark" class={toggle.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg data-icon="dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="5" />
         <line x1="12" y1="1" x2="12" y2="3" />
         <line x1="12" y1="21" x2="12" y2="23" />
@@ -23,8 +20,7 @@ import toggle from '../app/ui/components/ThemeToggle/ThemeToggle.module.css'
         <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
         <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
       </svg>
-    </button>
-  </div>
+  </button>
 </header>
 
 <!-- Inline, so the right icon is showing before the header paints. -->
@@ -46,4 +42,37 @@ import toggle from '../app/ui/components/ThemeToggle/ThemeToggle.module.css'
     });
     show(document.documentElement.getAttribute('data-theme'));
   })();
+</script>
+
+
+<script>
+  // Hovering the site name scrambles it: each letter, from the left, flicks
+  // through a few random characters and settles back on its own.
+  const CHARS = '!#$%&*+/<=>?@[]{}0123456789'
+  const LAG = 45, FLICK = 40, FLICKS = 7       // ms between letters, ms a character shows, characters shown
+
+  const letters = [...document.querySelectorAll<HTMLElement>('#wordmark span')]
+  let running = false
+
+  document.querySelector('#wordmark')!.addEventListener('mouseenter', () => {
+    if (running || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    running = true
+    letters.forEach((span, i) => {
+      const letter = span.textContent
+      span.style.width = `${span.offsetWidth}px`      // held, so the name does not jiggle sideways
+      let shown = 0
+      setTimeout(() => {
+        const timer = setInterval(() => {
+          if (shown++ < FLICKS) {
+            span.textContent = CHARS[Math.floor(Math.random() * CHARS.length)]
+            return
+          }
+          clearInterval(timer)
+          span.textContent = letter
+          span.style.width = ''
+          if (i === letters.length - 1) running = false
+        }, FLICK)
+      }, i * LAG)
+    })
+  })
 </script>

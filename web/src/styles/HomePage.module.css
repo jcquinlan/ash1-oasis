@@ -10,20 +10,12 @@
   padding: var(--space-9) var(--space-5) var(--space-8);
 }
 
-.corner button {
-  font: inherit;
-  color: var(--fg-muted);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-
 .page a {
-  color: var(--fg-base);
+  color: inherit;
 }
 
 .page a:hover {
-  color: var(--accent-blue);
+  color: var(--link);
 }
 
 /* ─── Name and links ────────────────────────────────────────────────────────── */
@@ -40,12 +32,20 @@
   font-size: 2.5rem;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: var(--tracking-tight);
+}
+
+.corner {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.corner button {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8125rem;
 }
 
 .tagline {
   font-size: 1.0625rem;
-  color: var(--fg-muted);
 }
 
 .nav {
@@ -54,68 +54,7 @@
   justify-content: center;
   gap: var(--space-3) var(--space-6);
   padding-top: var(--space-2);
-  font-size: var(--text-lg);
-}
-
-/* ─── Mailing list signup ───────────────────────────────────────────────────── */
-.signup {
-  width: 100%;
-  max-width: 560px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.signupInput {
-  flex: 1 1 240px;
-  height: 48px;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: 1rem;
-  color: var(--fg-base);
-  background: var(--bg-elevated);
-  border: 2px solid var(--border-accent);
-  border-radius: var(--radius-base);
-}
-
-.signupButton {
-  height: 48px;
-  padding: 0 var(--space-5);
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--bg-base);
-  background: var(--fg-base);
-  border: 0;
-  border-radius: var(--radius-base);
-  cursor: pointer;
-}
-
-.honeypot {
-  position: absolute;
-  left: -9999px;
-}
-
-.signupDone,
-.signupError {
-  width: 100%;
-  text-align: center;
-  font-size: 0.875rem;
-}
-
-.signupDone {
-  max-width: 560px;
-  color: var(--fg-base);
-}
-
-.signupError {
-  color: var(--accent-coral);
-}
-
-.signupButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  font-weight: 700;
 }
 
 @media (max-width: 640px) {

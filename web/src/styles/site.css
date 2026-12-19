@@ -1,0 +1,87 @@
+/* The look of the public pages (home, blog): typeface, colours, and the paper
+   slip that buttons are cut from. BaseLayout puts the class "site" on <body>
+   for every page except the signed-in app, which keeps global.css as it is. */
+
+/* iA Writer Quattro: a typewriter face with proportional spacing. Served from
+   this site; BaseLayout preloads the regular weight. */
+@import '@fontsource/ia-writer-quattro/latin-400.css';
+@import '@fontsource/ia-writer-quattro/latin-400-italic.css';
+@import '@fontsource/ia-writer-quattro/latin-700.css';
+@import '@fontsource/ia-writer-quattro/latin-700-italic.css';
+
+/* Colours come from the fridge: its enamel, the ink on its notes, and the
+   letter magnets. Dark mode is the kitchen at night. */
+.site {
+  --font-site: 'iA Writer Quattro', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --paper: #f6eeda;
+  --ink: #2e1c0e;
+  --quiet: #77664f;      /* dates, excerpts, small print */
+  --rule: #e0d1ab;
+  --tint: #ede0bf;       /* behind code */
+  --link: #22598e;
+  --magnet-red: #c8452f;
+  --magnet-yellow: #d39a0b;
+  --magnet-green: #4b8a3a;
+  --magnet-blue: #2f6fa8;
+
+  font-family: var(--font-site);
+  font-size: 1rem;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+[data-theme="dark"] .site {
+  --paper: #1d2535;
+  --ink: #f3e8d0;
+  --quiet: #9fa8bc;
+  --rule: #343f58;
+  --tint: #263048;
+  --link: #f0c44a;
+  --magnet-red: #e2644e;
+  --magnet-yellow: #f0c44a;
+  --magnet-green: #7fba6a;
+  --magnet-blue: #6aa5dc;
+}
+
+.site :focus-visible {
+  outline-color: var(--link);
+}
+
+/* A slip of paper, like the word magnets on the fridge. Every button on the
+   public pages is one, and it is the same cream in light and dark. */
+.slip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #2e1c0e;
+  background: #fbf5e6;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 1px 2px 0 rgba(46, 28, 14, 0.4), 0 0 0 1px rgba(46, 28, 14, 0.12);
+  cursor: pointer;
+}
+
+.slip:hover {
+  background: #fff;
+}
+
+/* Pressed flat against the page. */
+.slip:active {
+  translate: 1px 2px;
+  box-shadow: 0 0 0 1px rgba(46, 28, 14, 0.12);
+}
+
+.slip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.slip svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}

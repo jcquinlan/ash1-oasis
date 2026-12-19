@@ -3,14 +3,17 @@
 // header and footer. Takes the same props as BaseLayout.
 import BaseLayout from './BaseLayout.astro'
 import Header from '../components/Header.astro'
-import styles from '../app/Layout.module.css'
+import styles from '../styles/PageLayout.module.css'
 ---
 <BaseLayout {...Astro.props}>
-  <div class={styles.app}>
+  <div class={styles.page}>
     <main class={styles.main}>
       <Header />
       <slot />
     </main>
-    <footer class={styles.footer}>jamescq.com</footer>
+    <footer class={styles.footer}>
+      <a href="/">jamescq.com</a>
+      <a href="/rss.xml">RSS</a>
+    </footer>
   </div>
 </BaseLayout>

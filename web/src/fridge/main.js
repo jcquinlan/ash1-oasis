@@ -574,7 +574,7 @@ const soundToggle = document.getElementById('sound-toggle')
 function setSound(on) {
   sound.mute(!on)
   soundToggle.setAttribute('aria-pressed', on)
-  soundToggle.textContent = on ? 'Sound on' : 'Sound off'
+  soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
   try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
 }
 soundToggle.addEventListener('click', () => setSound(soundToggle.getAttribute('aria-pressed') !== 'true'))

@@ -1,11 +1,11 @@
 ---
 // Mailing list signup. The form posts to the API, which holds the Buttondown key.
-import styles from '../styles/HomePage.module.css'
+import styles from '../styles/SignupForm.module.css'
 ---
 <form id="signup" class={styles.signup}>
   <input
     id="signup-email"
-    class={styles.signupInput}
+    class={styles.input}
     type="email"
     name="email"
     placeholder="you@example.com"
@@ -21,10 +21,10 @@ import styles from '../styles/HomePage.module.css'
     autocomplete="off"
     aria-hidden="true"
   />
-  <button class={styles.signupButton} type="submit">Join my mailing list</button>
-  <p id="signup-error" class={styles.signupError} role="alert" hidden></p>
+  <button class:list={['slip', styles.button]} type="submit">Join my mailing list</button>
+  <p id="signup-error" class={styles.error} role="alert" hidden></p>
 </form>
-<p id="signup-done" class={styles.signupDone} role="status" hidden>
+<p id="signup-done" class={styles.done} role="status" hidden>
   Almost there. Check your inbox to confirm your email.
 </p>
 

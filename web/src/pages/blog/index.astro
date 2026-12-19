@@ -17,7 +17,7 @@ const pageUrl = (n: number) => (n === 1 ? '/blog' : `/blog?page=${n}`)
 const hasOlder = page * PAGE_SIZE < total
 ---
 <PageLayout title="Blog" description="Posts by James Quinlan." path={pageUrl(page)}>
-  <div class={styles.feed}>
+  <div>
     <h1 class={styles.heading}>Blog</h1>
 
     {posts.length === 0 && <p class={styles.empty}>No posts yet.</p>}
@@ -25,7 +25,7 @@ const hasOlder = page * PAGE_SIZE < total
     {posts.map(post => <PostCard post={post} />)}
 
     {(page > 1 || hasOlder) && (
-      <nav class="pages">
+      <nav class={styles.pages}>
         {page > 1 ? <a href={pageUrl(page - 1)} rel="prev">&larr; Newer</a> : <span />}
         {hasOlder && <a href={pageUrl(page + 1)} rel="next">Older &rarr;</a>}
       </nav>
@@ -33,18 +33,3 @@ const hasOlder = page * PAGE_SIZE < total
   </div>
 </PageLayout>
 
-<style>
-  .pages {
-    display: flex;
-    justify-content: space-between;
-    margin-top: var(--space-5);
-    font-size: var(--text-sm);
-  }
-  .pages a {
-    color: var(--fg-muted);
-    text-decoration: none;
-  }
-  .pages a:hover {
-    color: var(--fg-base);
-  }
-</style>

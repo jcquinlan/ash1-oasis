@@ -10,27 +10,7 @@ interface Props {
 const { post } = Astro.props
 ---
 <article class={styles.card}>
+  <time class={styles.date} datetime={post.published_at}>{formatDate(post.published_at)}</time>
   <h2 class={styles.title}><a href={`/blog/${post.slug}`}>{post.title}</a></h2>
   <p class={styles.excerpt}>{post.excerpt}</p>
-  <div class={styles.meta}>
-    <time datetime={post.published_at}>{formatDate(post.published_at)}</time>
-    <span class={styles.dot}>&middot;</span>
-    <span>{post.reading_time} min read</span>
-  </div>
 </article>
-
-<style>
-  /* The title is the real link; this stretches it over the whole card. */
-  article {
-    position: relative;
-  }
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-  a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-</style>
