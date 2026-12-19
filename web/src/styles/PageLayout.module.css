@@ -38,6 +38,20 @@
 .wordmark span:nth-child(4n + 3) { color: var(--magnet-green); }
 .wordmark span:nth-child(4n + 4) { color: var(--magnet-blue); }
 
+/* Blog, About, Links. The page being read is the one not underlined. */
+.nav {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0 1.5rem 0 auto;
+}
+.nav a {
+  color: var(--ink);
+}
+.nav a[aria-current] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .buttons {
   display: flex;
   gap: 0.75rem;
@@ -81,6 +95,14 @@
   }
 
   .header {
+    flex-wrap: wrap;
     padding-bottom: 2.25rem;
+  }
+
+  /* No room beside the name and buttons, so the links get a row of their own. */
+  .nav {
+    order: 1;
+    width: 100%;
+    margin: 1rem 0 0;
   }
 }
