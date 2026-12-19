@@ -12,8 +12,8 @@ export const SITE = {
       name: 'Meridian',
       href: 'https://meridian.jamescq.com',
       kind: 'Game',
-      blurb:
-        "The latest form of a game idea I've been chewing on for a couple of years. I pick it up every few months, make a lot of progress, then put it down to simmer. The aim is to capture some of the pacing and flow of a WoW Mythic+ run. The demo is in whatever state I last left it.",
+      // James's own words. Keep them as he wrote them.
+      blurb: `Meridian is the latest form of a game idea I've been chewing on for the last couple years. I pick it back up every couple months and make enormous progress on it before putting it back down to simmer in my backbrain for awhile. Loosely, my hope is to capture some of what WoW Mythic+ feels like, in terms of pacing and flow, and I'm starting to get some of that fun coming through. So, it'll be nice to see what progress I'll make on it soon! Who knows what the hell the state of the "demo" is at the moment you're reading this, but I hope it's not trash!`,
     },
     {
       name: 'hungerquests.com',
