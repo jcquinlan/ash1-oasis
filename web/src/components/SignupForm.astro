@@ -21,7 +21,7 @@ import styles from '../styles/SignupForm.module.css'
     autocomplete="off"
     aria-hidden="true"
   />
-  <button class:list={['slip', styles.button]} type="submit">Join my mailing list</button>
+  <button class:list={['slip', styles.button]} type="submit">Stay in touch</button>
   <p id="signup-error" class={styles.error} role="alert" hidden></p>
 </form>
 <p id="signup-done" class={styles.done} role="status" hidden>
@@ -80,7 +80,7 @@ import styles from '../styles/SignupForm.module.css'
         error.textContent = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
         error.hidden = false
         button.disabled = false
-        button.textContent = 'Join my mailing list'
+        button.textContent = 'Stay in touch'
         track('signup_failed', { status: failure })
       }
     })
