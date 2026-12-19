@@ -6,13 +6,13 @@
 // The music is every file in ./music. See CREDITS.md there for where it is from.
 
 const TRACKS = Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))
-const LOUDEST = 0.5                           // with the knob all the way up. Still a radio across a room
+const LOUDEST = 0.3                           // with the knob all the way up. Still a radio across a room
 export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
 let made = null, loud = VOLUME, close = 1, muted = false
 let station = Math.floor(Math.random() * Math.max(1, TRACKS.length))      // which track it is tuned to. It counts on past the last
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
-const level = () => LOUDEST * loud ** 1.5 * (0.4 + 0.6 * close)
+const level = () => LOUDEST * loud ** 2 * (0.4 + 0.6 * close)
 
 function make() {
   const audio = new AudioContext(), player = new Audio()
@@ -122,21 +122,28 @@ export function ratchet() {
   tick({ pitch: 1300, sharp: 2.5, lasts: 0.03, loud: 0.9, into: away })
   tick({ pitch: 3100, sharp: 3, lasts: 0.012, loud: 0.5, into: away, after: 0.012 })
 }
-// Time is up: a hammer rattling between two small bells, for `lasts` seconds.
-export function ring(lasts = 2.4) {
-  const { audio, away } = radio()
+// Time is up, gently: a soft chord played up and back down, each note a mallet
+// on something wooden and warm, left to ring. Nothing to make anyone jump.
+export function ring() {
+  const { audio, out, away } = radio()
   audio.resume()
-  const strikes = Math.round(lasts * 24)
-  for (let n = 0; n < strikes; n++) {
-    const at = audio.currentTime + n / 24, bell = audio.createOscillator(), over = audio.createOscillator(), fade = audio.createGain()
-    bell.frequency.value = n % 2 ? 2140 : 1990
-    over.frequency.value = bell.frequency.value * 2.76          // a bell's overtones are not in tune with it
+  const notes = [349.2, 440, 523.3, 659.3, 523.3, 440, 698.5]        // F major seventh, up, back, and one on top
+  notes.forEach((pitch, n) => {
+    const at = audio.currentTime + 0.05 + n * 0.36
+    const tone = audio.createOscillator(), air = audio.createOscillator(), soft = audio.createBiquadFilter(), fade = audio.createGain(), high = audio.createGain()
+    tone.type = 'sine'; tone.frequency.value = pitch
+    air.type = 'sine'; air.frequency.value = pitch * 2        // a little of the octave, for the mallet
+    high.gain.value = 0.18
+    soft.type = 'lowpass'; soft.frequency.value = 1800
     fade.gain.setValueAtTime(0.0001, at)
-    fade.gain.exponentialRampToValueAtTime(0.42 * Math.min(1, (strikes - n) / 8 + 0.3), at + 0.003)
-    fade.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
-    bell.connect(fade); over.connect(fade); fade.connect(away)
-    bell.start(at); over.start(at); bell.stop(at + 0.18); over.stop(at + 0.18)
-  }
+    fade.gain.exponentialRampToValueAtTime(0.2, at + 0.018)
+    fade.gain.exponentialRampToValueAtTime(0.0001, at + 2.2)
+    tone.connect(fade); air.connect(high).connect(fade)
+    fade.connect(soft)
+    soft.connect(out)                                         // mostly as it is, warm
+    soft.connect(away)                                        // and some from the next room, for the walls
+    tone.start(at); air.start(at); tone.stop(at + 2.3); air.stop(at + 2.3)
+  })
 }
 // The volume knob, 0 to 1.
 export function volume(to) {

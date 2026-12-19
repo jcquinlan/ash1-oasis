@@ -1,4 +1,4 @@
-import { Pile, restOn, toLocal, topOf, toWorld } from './pile.js'
+import { Pile, restOn, SLIDE, toLocal, topOf, toWorld } from './pile.js'
 import { frontAt, settleOn } from './stacking.js'
 
 // Things stuck to a fridge door. Like the pile, with "down" turned to point
@@ -309,7 +309,7 @@ function swing(it, dt) {
 
 function glide(it, dt) {
   const g = it.glide
-  g.t += dt / 0.7
+  g.t += dt / SLIDE
   const t = clamp(g.t, 0, 1), e = t * t * (3 - 2 * t)
   it.x = g.x0 + (g.x1 - g.x0) * e
   it.z = g.z0 + (g.z1 - g.z0) * e
