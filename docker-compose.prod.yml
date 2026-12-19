@@ -73,6 +73,10 @@ services:
     ports:
       - "127.0.0.1:8081:3000"
     restart: always
+    # Node ignores the stop signal when it is the container's first process,
+    # so each deploy waited 10 seconds for Docker to kill it. With an init
+    # process in front, it stops at once.
+    init: true
     # The server has 2 GB of RAM and no swap. The Node server idles around
     # 100 MB; a runaway one gets killed and restarted.
     mem_limit: 256m
