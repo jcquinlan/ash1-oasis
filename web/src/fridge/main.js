@@ -425,7 +425,7 @@ function tick(now) {
   if (marks.step(dt)) stirred = true
   const moving = stirred && stir(dt)
   blow(dt, calm.matches)
-  upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark' })
+  upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark', ray: pointer && rayAt(pointer) })
   lookDown()
   const words = onScreen(0, FLOAT, freezerZ(layout().text))
   intro.style.top = `${words.y}px`
@@ -551,7 +551,10 @@ stage.addEventListener('pointermove', e => {
 function tap(hit) {
   const toy = thing(hit.id)
   if (toy?.tap) toy.tap(hit)
-  else door.flick(hit.id)
+  else {
+    door.flick(hit.id)
+    unsaved ||= !!saved[shape()]                     // where it comes to rest is part of an arrangement someone made
+  }
   trackOnce(`fridge_${kindOf(hit.id)}_tapped`)
 }
 function letGo() {
@@ -710,6 +713,8 @@ const marks = crayons({
 // as text to paste back when saying how it should start out. `copy(fridgeLayout())`
 // puts it on the clipboard. Places are cm from the middle of the fridge's
 // width (x) and down from the gap between the doors (z), and r is degrees of tilt.
+// Also for James: what the timer sounds like when it goes off.
+window.fridgeAlarm = () => sound.ring()
 window.fridgeLayout = () => {
   const round = v => Math.round(v * 100) / 100
   const places = Object.entries(door.places()).map(([id, p]) => `    "${id}": { "x": ${round(p.x)}, "z": ${round(p.z)}, "r": ${round(p.r)} }`)

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fluid } from './fluid.js'
 import { plastic, solid } from './models.js'
 
 // The knick-knacks. Each builder returns
@@ -221,30 +222,41 @@ function timer(lit) {
 
 // ─── Fortune ball ───────────────────────────────────────────────────────────
 // Seen from straight above: a black ball with a window in the top, and in the
-// window a die floating in dark ink. A tap sinks it and brings up another face.
+// window a die floating in dark ink. Shake it, by carrying it about, and the ink
+// churns and hides the die. When it settles, another face has come up.
 const ANSWERS = [
   'Yes', 'Nope', 'Certainly', 'Not today', 'Probably', 'Doubtful', 'Go for it', 'Sleep on it', 'It is known', 'Ha. No.',
   'Yes, weirdly', 'No, but nicely', 'Ask the moon', 'Outlook soft', 'Signs say soup', 'Ask again after coffee',
   'The fridge says yes', 'Ask a googly eye', 'Unclear. Tap harder', 'Only on a Tuesday',
 ]
 function eightBall(lit) {
-  const R = 2.1, WINDOW = R * 0.68, PX = 128
-  const dome = [[0, 0], [R * 0.96, 0], [R, 0.25], [R, 0.7], [R * 0.93, 1.1], [R * 0.78, 1.42], [WINDOW + 0.12, 1.62], [0, 1.62]].map(p => new THREE.Vector2(...p))
+  const R = 2.7, WINDOW = R * 0.68, PX = 128, CELLS = 20
+  const dome = [[0, 0], [R * 0.96, 0], [R, 0.25], [R, 0.8], [R * 0.93, 1.3], [R * 0.78, 1.7], [WINDOW + 0.12, 1.95], [0, 1.95]].map(p => new THREE.Vector2(...p))
   const body = solid(new THREE.LatheGeometry(dome, 20), lit(new THREE.MeshPhysicalMaterial({ color: '#0a090c', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 })))
   const { map, ctx } = canvasTexture(1, 1, PX, () => {})
-  const glass = at(new THREE.Mesh(flat(new THREE.CircleGeometry(WINDOW, 20)), lit(new THREE.MeshStandardMaterial({ map, roughness: 0.3 }))), 0, 1.63, 0)
+  const glass = at(new THREE.Mesh(flat(new THREE.CircleGeometry(WINDOW, 20)), lit(new THREE.MeshStandardMaterial({ map, roughness: 0.3 }))), 0, 1.96, 0)
   glass.receiveShadow = true
-  const rim = at(solid(new THREE.TorusGeometry(WINDOW, 0.07, 4, 20).rotateX(Math.PI / 2), lit(new THREE.MeshStandardMaterial({ color: '#3a3640' }))), 0, 1.63, 0)
+  const rim = at(solid(new THREE.TorusGeometry(WINDOW, 0.08, 4, 20).rotateX(Math.PI / 2), lit(new THREE.MeshStandardMaterial({ color: '#3a3640' }))), 0, 1.96, 0)
 
-  let said = ANSWERS[Math.floor(Math.random() * ANSWERS.length)], next = null
+  // The ink the die floats in (fluid.js). Moving the ball throws it about, and
+  // while it is churning the die is lost in it. It clears as it settles.
+  const inside = fluid(CELLS, CELLS), murk = document.createElement('canvas')
+  murk.width = murk.height = CELLS
+  const cloud = murk.getContext('2d'), dots = cloud.createImageData(CELLS, CELLS)
+
+  let said = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]
   let up = 1                                    // how far the die has risen to the glass, 0 to 1
-  let turn = 0.2, wobble = 0
+  let turn = 0.2, drift = { x: 0, z: 0 }
+  let shaken = 0                                // how much shaking it has had since it last gave an answer
+  let asked = false                             // it has been shaken enough to owe a new one
+  let last = null, lastV = { x: 0, z: 0 }, churn = 0
   function draw() {
+    ctx.globalAlpha = 1
     ctx.fillStyle = '#070a1c'; ctx.fillRect(0, 0, 1, 1)
     const rise = up * up * (3 - 2 * up)
     ctx.save()
-    ctx.translate(0.5, 0.5)
-    ctx.rotate(turn + (1 - rise) * 0.9 + Math.sin(wobble * 9) * 0.05 * wobble)
+    ctx.translate(0.5 + drift.x, 0.5 + drift.z)
+    ctx.rotate(turn + (1 - rise) * 0.9)
     ctx.scale(0.55 + 0.45 * rise, 0.55 + 0.45 * rise)
     ctx.globalAlpha = rise
     ctx.fillStyle = '#2f43c9'                    // the die's face, a triangle
@@ -260,25 +272,61 @@ function eightBall(lit) {
     ctx.font = `700 ${tall}px Inter, sans-serif`
     lines.forEach((line, n) => ctx.fillText(line.toUpperCase(), 0, 0.1 + (n - (lines.length - 1) / 2) * tall * 1.1, 0.26 + n * 0.17 + (lines.length === 1 ? 0.2 : 0)))
     ctx.restore()
+    // The ink over it: bubbles and swirls, paler than the dark behind.
+    const { ink } = inside
+    for (let i = 0; i < ink.length; i++) {
+      const y = CELLS - 1 - ((i / CELLS) | 0), x = i % CELLS, o = (y * CELLS + x) * 4      // the fluid's up is the picture's up
+      const thick = Math.min(1, ink[i])
+      dots.data[o] = 40 + 70 * thick; dots.data[o + 1] = 60 + 90 * thick; dots.data[o + 2] = 190 + 60 * thick; dots.data[o + 3] = 235 * thick
+    }
+    cloud.putImageData(dots, 0, 0)
+    ctx.globalAlpha = 1
+    ctx.drawImage(murk, 0, 0, 1, 1)
     map.needsUpdate = true
   }
   draw()
   const object = group(body, glass, rim)
+  // Throws the ink about: du, dv in the fluid's cells a second, and how hard that was, 0 to 1 or so.
+  function slosh(du, dv, hard) {
+    inside.jolt(du, dv)
+    for (let n = 0; n < 4; n++) {                // and it does not all go the same way
+      const x = 3 + Math.random() * (CELLS - 6), y = 3 + Math.random() * (CELLS - 6)
+      inside.shove(x, y, (Math.random() - 0.5) * 60 * hard, (Math.random() - 0.5) * 60 * hard, 2.5)
+      inside.drop(x, y, 0.5 * hard, 2.4)
+    }
+    shaken += hard
+    if (shaken > 1.6) asked = true
+  }
   return {
-    object, width: R * 2, height: R * 2, thickness: 1.7,
-    // Shaken: this answer sinks, and another floats up.
-    tap() {
-      do next = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]; while (next === said)
-    },
-    step(dt) {
-      if (next) {                                // sinking
-        up = Math.max(0, up - dt * 3.2)
-        if (!up) { said = next; next = null; turn = (Math.random() - 0.5) * 0.7; wobble = 1 }
-      } else if (up < 1) up = Math.min(1, up + dt * 1.5)
-      else if (wobble > 0) wobble = Math.max(0, wobble - dt * 0.9)
-      else return false
+    object, width: R * 2, height: R * 2, thickness: 2.05,
+    // A tap is a small shake: enough for an answer, if you would rather not carry it about.
+    tap() { slosh((Math.random() - 0.5) * 40, (Math.random() - 0.5) * 40, 1.7) },
+    step(dt, it) {
+      // Being moved is what shakes it: every change of speed goes into the ink, the other way.
+      const v = last && dt > 0 ? { x: (it.x - last.x) / dt, z: (it.z - last.z) / dt } : lastV
+      const ax = v.x - lastV.x, az = v.z - lastV.z, jerk = Math.hypot(ax, az)
+      last = { x: it.x, z: it.z }; lastV = v
+      if (jerk > 1.5) slosh(-ax * 0.9, az * 0.9, Math.min(1, jerk / 45) * 0.5)
+      inside.step(Math.min(dt, 0.04), { thin: 0.9, slow: 1.6 })
+      churn = inside.stir()
+      const calm = churn < 0.35
+      // While it churns the die stays down. Once it is still, the answer comes up: a new one if it was shaken enough.
+      if (!calm) up = Math.max(0, up - dt * 4)
+      else {
+        if (asked && up < 0.05) {
+          let next
+          do next = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]; while (next === said)
+          said = next; asked = false; shaken = 0; turn = (Math.random() - 0.5) * 0.7
+        }
+        if (!asked) up = Math.min(1, up + dt * 1.3)
+        else up = Math.max(0, up - dt * 4)
+      }
+      drift.x += (Math.sin(performance.now() / 900) * 0.012 * (1 - up) - drift.x) * 0.1
+      drift.z += (Math.cos(performance.now() / 700) * 0.012 * (1 - up) - drift.z) * 0.1
       draw()
-      return true
+      let left = 0
+      for (const d of inside.ink) left = Math.max(left, d)
+      return up < 1 || churn > 0.02 || left > 0.02
     },
   }
 }

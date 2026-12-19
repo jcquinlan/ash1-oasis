@@ -38,11 +38,13 @@ export class Pile {
   // Slide everything to new places, lifting each print a little on the way.
   glideTo(places) {
     this.order = Object.keys(places)
-    this.order.forEach((id, n) => {
+    let behind = 0                               // only what has somewhere to go waits its turn, so the first sets off at once
+    for (const id of this.order) {
       const it = this.items.get(id), p = places[id]
+      const going = Math.hypot(p.x - it.x, p.z - it.z) > 0.05 || Math.abs(p.r * Math.PI / 180 - it.r) > 0.01
       it.fall = null
-      it.glide = { t: -n * 0.035, x0: it.x, z0: it.z, r0: it.r, x1: p.x, z1: p.z, r1: p.r * Math.PI / 180 }
-    })
+      it.glide = { t: going ? -behind++ * RIPPLE : 0, x0: it.x, z0: it.z, r0: it.r, x1: p.x, z1: p.z, r1: p.r * Math.PI / 180 }
+    }
   }
 
   places() {
@@ -373,9 +375,12 @@ function slide(it, dt, bounds) {
   it.vx *= left; it.vz *= left; it.vr *= left
 }
 
+// How long a thing takes to slide to a new place, in seconds, and how far behind
+// the one before each sets off, as a share of that. Quick: it is a reset.
+export const SLIDE = 0.42, RIPPLE = 0.016
 function glide(it, dt) {
   const g = it.glide
-  g.t += dt / 0.7
+  g.t += dt / SLIDE
   const t = Math.max(0, Math.min(1, g.t))
   const e = t * t * (3 - 2 * t)
   it.x = g.x0 + (g.x1 - g.x0) * e

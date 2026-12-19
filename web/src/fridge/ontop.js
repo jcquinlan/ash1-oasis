@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fluid } from './fluid.js'
 import { solid } from './models.js'
 import { facing, painted } from './surfaces.js'
 
@@ -92,6 +93,18 @@ function radio(lit) {
   knobs[1].rotation.y = 0.4
   for (const x of [-1, 1]) put(new THREE.BoxGeometry(0.4, 0.6, 1.3), chrome, x * 2.6, -D / 2, -H - 0.95)
   put(new THREE.BoxGeometry(5.6, 0.7, 0.4), chrome, 0, -D / 2, -H - 1.6)
+  // The power switch: a fat toggle on the lid, thrown to the right for on.
+  const THROW = 0.48                            // how far it leans either way, radians
+  const lever = new THREE.Group()
+  lever.add(
+    solid(new THREE.CylinderGeometry(0.2, 0.26, 1.25, 8).rotateX(Math.PI / 2).translate(0, 0, -0.62), chrome),
+    solid(new THREE.SphereGeometry(0.38, 8, 6).translate(0, 0, -1.3), knob))
+  lever.position.set(-W / 2 + 1.35, -D / 2 + 1.6, -H - 0.5)
+  lever.rotation.y = THROW
+  group.add(lever)
+  put(new THREE.CylinderGeometry(0.62, 0.7, 0.3, 10).rotateX(Math.PI / 2), dark, -W / 2 + 1.35, -D / 2 + 1.6, -H - 0.55)
+  put(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 10).rotateX(Math.PI / 2), chrome, -W / 2 + 1.35, -D / 2 + 1.6, -H - 0.72)
+  let lean = THROW, swing = 0                   // where the lever is, and how fast it is going
   const aerial = put(new THREE.CylinderGeometry(0.07, 0.07, 8.5, 5).rotateX(Math.PI / 2).translate(0, 0, -4.25), chrome, W / 2 - 0.8, -D + 0.8, -H - 0.3)
   aerial.rotation.y = -0.42
   put(new THREE.SphereGeometry(0.2, 6, 4), chrome, W / 2 - 0.8 + Math.sin(0.42) * 8.5, -D + 0.8, -H - 0.3 - Math.cos(0.42) * 8.5)
@@ -111,6 +124,11 @@ function radio(lit) {
   }
   function show(on, listen, dt) {
     lamp.material.color.set(on ? '#ff5a36' : '#3a1410')
+    // The lever is sprung: it snaps over, overshoots a touch and stops.
+    const goal = on ? -THROW : THROW
+    swing += ((goal - lean) * 900 - swing * 34) * Math.min(dt, 0.03)
+    lean += swing * Math.min(dt, 0.03)
+    lever.rotation.y = lean
     sweep += dt
     const heard = on && listen?.(wave)
     ctx.fillStyle = `rgba(22, 34, 26, ${heard ? 0.2 : 0.14})`; ctx.fillRect(0, 0, SCREEN, SCREEN)
@@ -170,42 +188,61 @@ function mug(lit) {
   return { group, top: TALL, R, TALL }
 }
 
-// Steam: one soft plume that leans and curls as it climbs, spreading and
-// thinning until there is nothing left of it. Lit from behind by the window,
-// its edges are brighter than its middle.
+// Steam: a small box of fluid standing on the mug (fluid.js). Warm air is let in
+// over the coffee and rises, curling as it goes and thinning to nothing, and
+// anything that moves through it, a mouse or a finger, stirs it.
+const STEAM = { wide: 7, tall: 10, W: 24, H: 34 }      // the box in cm, and in cells
 function steam() {
-  const uniforms = { uTime: { value: 0 }, uTint: { value: new THREE.Color('#fff6e6') }, uThick: { value: 0.5 } }
+  const { wide, tall, W, H } = STEAM, air = fluid(W, H), cells = new Uint8Array(W * H)
+  const picture = new THREE.DataTexture(cells, W, H, THREE.RedFormat, THREE.UnsignedByteType)
+  picture.minFilter = picture.magFilter = THREE.LinearFilter
+  const uniforms = { uSteam: { value: picture }, uTime: { value: 0 }, uTint: { value: new THREE.Color('#fff6e6') }, uThick: { value: 0.5 } }
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, uniforms,
     vertexShader: /* glsl */`
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uThick; uniform vec3 uTint; varying vec2 vUv;
-      // Smooth lumps that never line up: a few waves at odd angles and speeds.
-      float lumps( vec2 p ) {
-        return .5 + .25 * ( sin( p.x * 1.7 + sin( p.y * 1.3 ) ) + sin( p.y * 2.3 - p.x * .9 ) + sin( ( p.x + p.y ) * 1.1 + 2. ) * .7 + sin( p.x * 3.1 - p.y * 2.7 ) * .4 ) / 1.55;
-      }
+      uniform sampler2D uSteam; uniform float uTime, uThick; uniform vec3 uTint; varying vec2 vUv;
       void main() {
-        float up = vUv.y, t = uTime;
-        // The whole plume drifts to one side and back, more the higher it gets.
-        float lean = ( sin( up * 2.6 - t * .55 ) * .13 + sin( up * 5.3 - t * .9 + 1.7 ) * .06 ) * up * up + sin( t * .23 ) * .05 * up;
-        float x = vUv.x - .5 - lean;
-        float wide = mix( .085, .3, up * up );
-        float body = exp( -x * x / ( wide * wide ) );
-        // What is inside it rises, and curls as it goes.
-        vec2 p = vec2( x / wide * 1.4, up * 4.2 - t * .85 );
-        p.x += sin( p.y * 1.5 + t * .4 ) * .7 * up;
-        float curls = smoothstep( .3, .75, lumps( p ) ) * .75 + smoothstep( .35, .8, lumps( p * 2.1 + 3.7 ) ) * .45;
-        // Thick over the cup, where it has not yet broken up. Gone by the top.
-        float a = body * mix( .9, curls, smoothstep( .02, .4, up ) );
-        a *= smoothstep( 0., .05, up ) * pow( 1. - up, 1.5 );
-        gl_FragColor = vec4( uTint, clamp( a, 0., 1. ) * uThick );
+        // The box is coarse, so finer wisps are worked into what it gives.
+        vec2 p = vUv * vec2( 9., 11. ) - vec2( 0., uTime * .9 );
+        float wisps = .78 + .22 * ( sin( p.x * 1.7 + sin( p.y * 1.3 ) ) + sin( p.y * 2.3 - p.x * .9 ) ) * .5;
+        float a = smoothstep( .03, .95, texture2D( uSteam, vUv ).r ) * wisps;
+        a *= smoothstep( 0., .06, vUv.x ) * smoothstep( 1., .94, vUv.x ) * smoothstep( 1., .82, vUv.y );
+        gl_FragColor = vec4( uTint, a * uThick );
       }`,
   })
-  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(7, 10).rotateX(-Math.PI / 2), material)
+  const wisps = new THREE.Mesh(new THREE.PlaneGeometry(wide, tall).rotateX(-Math.PI / 2), material)
   wisps.renderOrder = 5
-  return { wisps, uniforms }
+  let clock = 0, was = null
+  return {
+    wisps, uniforms,
+    // Moves the steam on. `finger` is where something is passing through it, in
+    // cm from the middle of the box, x right and y up, or null.
+    step(dt, finger) {
+      clock += dt
+      uniforms.uTime.value = clock
+      // It comes off the whole surface of the coffee, never quite evenly.
+      for (let n = 0; n < 3; n++) {
+        const x = W / 2 + Math.sin(clock * (0.7 + n * 0.41) + n * 2.1) * W * 0.11
+        air.drop(x, 2.2, dt * 2.6, 1.7)
+        air.shove(x, 2.5, Math.sin(clock * 1.3 + n * 1.7) * dt * 5, dt * 26, 1.8)
+      }
+      // A draught, now from one side and now from the other.
+      air.shove(W / 2, H * 0.55, Math.sin(clock * 0.31) * dt * 7 + Math.sin(clock * 0.83 + 1) * dt * 4, 0, 6)
+      if (finger && was) {
+        const x = (finger.x / wide + 0.5) * W, y = (finger.y / tall + 0.5) * H
+        const du = (finger.x - was.x) / wide * W / dt, dv = (finger.y - was.y) / tall * H / dt, fast = Math.hypot(du, dv)
+        if (x > 0 && x < W && y > 0 && y < H && fast > 0.5) { const k = Math.min(1, 60 / fast) * 0.7; air.shove(x, y, du * k, dv * k, 2.2) }
+      }
+      was = finger
+      air.step(dt, { lift: 9, thin: 0.65, slow: 0.9 })
+      const { ink } = air
+      for (let i = 0; i < cells.length; i++) cells[i] = Math.min(255, ink[i] * 210)
+      picture.needsUpdate = true
+    },
+  }
 }
 
 // At night it is sleepytime tea: the bag's string over the rim, and its tag.
@@ -243,9 +280,9 @@ const TURN = 0.022                            // radians a knob turns for each p
 // its volume knob was turned, to 0 for quietest up to 1. onTune(by): its tuning
 // knob was turned on by that many stations. `volume` and `station` are where the knobs start.
 export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5, station: tuned = 0 }) {
-  const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
+  const set = radio(lit), cup = mug(lit), vapour = steam(), { wisps, uniforms } = vapour
   const caster = new THREE.Raycaster()
-  wisps.position.set(0, 0.2, -cup.top - 4.9)
+  wisps.position.set(0, 0.2, -cup.top - STEAM.tall / 2 + 0.4)
   const steaming = new THREE.Group()               // the steam rises from the mug, but does not turn with it
   const tag = teaTag(lit, cup)
   tag.position.x = -0.55
@@ -338,9 +375,15 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
       set.group.traverse(o => o.isMesh && !knobs.includes(o) && rest.push(o))
       return rest
     },
-    // Moves the steam and the tube on. `dim` is for the night.
-    step(dt, { gentle, dim }) {
-      uniforms.uTime.value += dt * (gentle ? 0.5 : 1)
+    // Moves the steam and the tube on. `dim` is for the night, and `ray` the line of sight under the pointer, if there is one.
+    step(dt, { gentle, dim, ray }) {
+      // Where the pointer's line of sight passes through the steam, if it does.
+      let finger = null
+      if (ray) {
+        const y = steaming.position.y + wisps.position.y * BIG, t = (y - ray.origin.y) / ray.direction.y
+        finger = { x: (ray.origin.x + ray.direction.x * t - steaming.position.x) / BIG, y: -((ray.origin.z + ray.direction.z * t - steaming.position.z) / BIG - wisps.position.z) }
+      }
+      vapour.step(Math.min(dt, 0.04) * (gentle ? 0.6 : 1), finger)
       uniforms.uThick.value = dim ? 0.26 : 0.5
       tag.visible = dim
       set.show(on, listen, dt * (gentle ? 0.5 : 1))
