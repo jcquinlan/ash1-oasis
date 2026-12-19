@@ -51,8 +51,17 @@ function make() {
   const out = audio.createGain()
   out.gain.value = muted ? 0 : 1
   volume.connect(out).connect(audio.destination)
+  // The timer is not the radio, and is heard the same whether that is on or off:
+  // as from the next room, thin, with the walls in it.
+  const away = audio.createGain(), thin = audio.createBiquadFilter(), dull = audio.createBiquadFilter(), walls = audio.createGain()
+  thin.type = 'highpass'; thin.frequency.value = 520
+  dull.type = 'lowpass'; dull.frequency.value = 3300
+  walls.gain.value = 0.55
+  away.connect(thin).connect(dull).connect(out)
+  dull.connect(room)
+  room.connect(walls).connect(out)
   return {
-    audio, player, volume, scope, hiss, out, speaker: low,
+    audio, player, volume, scope, hiss, out, away, speaker: low,
     retune(by) { station += by; cue() },
   }
 }
@@ -99,6 +108,35 @@ export function restore(kept) {
   if (kept.volume >= 0 && kept.volume <= 1) loud = kept.volume
   if (Number.isInteger(kept.station)) station = kept.station
   return { volume: loud, station }
+}
+// ─── The timer ──────────────────────────────────────────────────────────────
+// Its escapement: tick, then tock a little lower. Quiet.
+export function tock(even) {
+  if (!made || made.audio.state !== 'running') return       // nothing has been touched yet, so the browser would refuse
+  tick({ pitch: even ? 2300 : 1750, sharp: 5, lasts: 0.035, loud: 0.5, into: made.away })
+}
+// Winding it: one click of the ratchet.
+export function ratchet() {
+  const { audio, away } = radio()
+  audio.resume()
+  tick({ pitch: 1300, sharp: 2.5, lasts: 0.03, loud: 0.9, into: away })
+  tick({ pitch: 3100, sharp: 3, lasts: 0.012, loud: 0.5, into: away, after: 0.012 })
+}
+// Time is up: a hammer rattling between two small bells, for `lasts` seconds.
+export function ring(lasts = 2.4) {
+  const { audio, away } = radio()
+  audio.resume()
+  const strikes = Math.round(lasts * 24)
+  for (let n = 0; n < strikes; n++) {
+    const at = audio.currentTime + n / 24, bell = audio.createOscillator(), over = audio.createOscillator(), fade = audio.createGain()
+    bell.frequency.value = n % 2 ? 2140 : 1990
+    over.frequency.value = bell.frequency.value * 2.76          // a bell's overtones are not in tune with it
+    fade.gain.setValueAtTime(0.0001, at)
+    fade.gain.exponentialRampToValueAtTime(0.42 * Math.min(1, (strikes - n) / 8 + 0.3), at + 0.003)
+    fade.gain.exponentialRampToValueAtTime(0.0001, at + 0.16)
+    bell.connect(fade); over.connect(fade); fade.connect(away)
+    bell.start(at); over.start(at); bell.stop(at + 0.18); over.stop(at + 0.18)
+  }
 }
 // The volume knob, 0 to 1.
 export function volume(to) {
