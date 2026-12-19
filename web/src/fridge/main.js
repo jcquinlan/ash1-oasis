@@ -115,10 +115,15 @@ function markHeld(id) {
 }
 
 // ─── Arrangement ────────────────────────────────────────────────────────────
+// A place on the freezer keeps its place on a freezer of another height.
+const fitted = z => (z < 0 ? freezerZ((z - layout().measured / 2) / freezerSpread(layout().measured)) : z)
+// The crayon the fridge starts with: `drawn` in layout.js, as fridgeLayout() gave it.
+// Lines on the door itself are fitted to the freezer like everything else. Lines on a thing go where it goes.
+function startingDrawing() {
+  return (layout().drawn ?? []).map(line => (line.on ? line : { ...line, p: line.p.map((v, i) => (i % 2 ? +fitted(v).toFixed(2) : v)) }))
+}
 function startingPlaces() {
-  const { start, measured } = layout()
-  // A place on the freezer keeps its place on a freezer of another height.
-  const fitted = z => (z < 0 ? freezerZ((z - measured / 2) / freezerSpread(measured)) : z)
+  const { start } = layout()
   // The words take up more of a narrow door. Whatever was below them is squeezed
   // into the room that is left, so that nothing ends up underneath.
   const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
@@ -165,7 +170,7 @@ function arrange() {
   door.arrange(kept || start)
   for (const t of [...photos, ...things]) for (const part of t.parts) part.visible = !door.items.get(t.id).away
   markHeld(null)
-  marks.spread(shape(), { across: layout().across, top: phone.matches ? -37 : -41, bottom: layout().fridge + 10 })
+  marks.spread(shape(), { across: layout().across, top: phone.matches ? -37 : -41, bottom: layout().fridge + 10 }, startingDrawing())
   putBack.hidden = !mine && !marks.drawn()
   if (import.meta.env.DEV) window.photoDesk = { pile: door, camera, scene, renderer, wake }      // for poking at it
 }
@@ -225,7 +230,7 @@ document.documentElement.addEventListener('mouseleave', () => { pointer = null; 
 
 // The words, links and signup hang this far in front of the door, in cm, so
 // they slide a little against it as the view moves.
-const FLOAT = 4
+const FLOAT = 7
 
 // The page opens on the freezer door. Above that is the top of the fridge, a
 // scroll away. This is how far down the page the freezer is, in pixels.
@@ -429,7 +434,10 @@ function tick(now) {
   blow(dt, calm.matches)
   upTop.step(dt, { gentle: calm.matches, dim: theme() === 'dark', ray: pointer && rayAt(pointer) })
   lookDown()
-  const words = onScreen(0, FLOAT, freezerZ(layout().text))
+  // Held off the door on the line from the eye, as it is when the page opens, to
+  // their place on the door: so they open where they were put, and drift from there.
+  const place = freezerZ(layout().text), eye = view.start + (home() + view.h / 2) / view.scale - view.far * 0.03
+  const words = onScreen(0, FLOAT, place + (eye - place) * FLOAT / view.far)
   intro.style.top = `${words.y}px`
   intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY - home())}px`      // it would cover things further down
@@ -720,14 +728,15 @@ const marks = crayons({
 
 // For James, from the browser's console: where everything on the fridge is now,
 // as text to paste back when saying how it should start out. `copy(fridgeLayout())`
-// puts it on the clipboard. Places are cm from the middle of the fridge's
+// puts it on the clipboard. `crayon` is whatever has been drawn, to go in the layout's `drawn`. Places are cm from the middle of the fridge's
 // width (x) and down from the gap between the doors (z), and r is degrees of tilt.
 // Also for James: what the timer sounds like when it goes off.
 window.fridgeAlarm = () => sound.ring()
 window.fridgeLayout = () => {
   const round = v => Math.round(v * 100) / 100
   const places = Object.entries(door.places()).map(([id, p]) => `    "${id}": { "x": ${round(p.x)}, "z": ${round(p.z)}, "r": ${round(p.r)} }`)
-  const text = `{\n  "layout": "${shape()}",\n  "window": "${innerWidth}x${innerHeight}",\n  "freezerTop": ${round(view.top)},\n  "fridgeBottom": ${round(view.bottom)},\n  "doorWidth": ${round(view.width)},\n  "places": {\n${places.join(',\n')}\n  }\n}`
+  const crayon = marks.lines().map(line => `    ${JSON.stringify(line)}`)
+  const text = `{\n  "layout": "${shape()}",\n  "window": "${innerWidth}x${innerHeight}",\n  "freezerTop": ${round(view.top)},\n  "fridgeBottom": ${round(view.bottom)},\n  "doorWidth": ${round(view.width)},\n  "places": {\n${places.join(',\n')}\n  },\n  "crayon": [\n${crayon.join(',\n')}\n  ]\n}`
   console.log(text)
   return text
 }

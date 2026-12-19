@@ -9,6 +9,8 @@
 // it has. `textEnd` is where the words and signup ended on his screen: on a
 // narrower one they run further down the door, and what he put below them is
 // moved out from under. Things lower in the list lie on top of things higher up.
+// `drawn`, where there is one, is crayon the fridge starts with: the `crayon` list
+// from the same paste.
 
 const NAME = [
   { char: 'j', color: '#c8452f', r: -5 },
