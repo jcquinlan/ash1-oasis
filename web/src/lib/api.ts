@@ -25,8 +25,22 @@ interface PostPage {
   total: number
 }
 
+// A deploy restarts the API, which is then unreachable for a second or two.
+// Wait that out instead of showing a 500. Only a failed connection is tried
+// again: a timeout or an error answer still throws at once.
+async function fetchApi(path: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(`${API_URL}${path}`, { signal: AbortSignal.timeout(5000) })
+    } catch (err) {
+      if (attempt === 4 || (err as Error).name === 'TimeoutError') throw err
+      await new Promise(resolve => setTimeout(resolve, attempt * 500))
+    }
+  }
+}
+
 async function get(path: string) {
-  const res = await fetch(`${API_URL}${path}`, { signal: AbortSignal.timeout(5000) })
+  const res = await fetchApi(path)
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`API ${path} answered ${res.status}`)
   return res.json()

@@ -205,8 +205,10 @@ jobs:
 
             echo "Pre-migration backup verified: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | cut -f1))"
 
-            # Stop the API so it's not running while migrations execute
-            docker compose -f docker-compose.prod.yml stop api
+            # The API keeps running while migrations execute: they only add
+            # things, and are safe to re-run. Stopping it here took the blog
+            # down for the rest of the deploy (blog pages are rendered from
+            # the API, so they answered 500).
 
             # Remove the migrations container so it re-runs on every deploy.
             # Its image (postgres:16) doesn't change, so compose would
