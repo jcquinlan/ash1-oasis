@@ -1,10 +1,23 @@
 ---
-// Header of the public pages: site name, the radio's switch and the theme
-// toggle. Sign-in is not linked from here on purpose; the page is at /login.
+// Header of the public pages: site name, links to the main pages, the radio's
+// switch and the theme toggle. Sign-in is not linked from here on purpose; the page is at /login.
 import styles from '../styles/PageLayout.module.css'
+
+const links = [
+  { label: 'Blog', href: '/blog' },
+  { label: 'About', href: '/about' },
+  { label: 'Links', href: '/links' },
+]
+// A post counts as being in the blog.
+const path = Astro.url.pathname
 ---
 <header class={styles.header}>
   <a id="wordmark" href="/" class={styles.wordmark} aria-label="jamescq, home">{[...'jamescq'].map(letter => <span>{letter}</span>)}</a>
+  <nav class={styles.nav}>
+    {links.map(link => (
+      <a href={link.href} aria-current={path.startsWith(link.href) ? 'page' : undefined}>{link.label}</a>
+    ))}
+  </nav>
   <div class={styles.buttons}>
   <!-- The radio on the home page's fridge, heard from here through the wall. -->
   <button id="radio-toggle" type="button" class:list={['slip', styles.toggle]} aria-pressed="false" aria-label="Radio" title="Play the radio">
