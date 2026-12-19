@@ -24,7 +24,7 @@ export const SITE = {
   ],
   // Profile URLs (GitHub, LinkedIn...) that tell search engines these
   // accounts are the same person.
-  sameAs: ['https://github.com/jcquinlan'],
+  sameAs: ['https://github.com/jcquinlan', 'https://thetrove.io/u/james-quinlan'],
 }
 
 // schema.org description of James, reused as the author of every post.

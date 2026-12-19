@@ -8,7 +8,7 @@ import styles from '../styles/BlogFeedPage.module.css'
 
 export const prerender = true
 
-const description = 'About James Quinlan: founding engineer at Trove, and maker of small games, toys and drawings.'
+const description = 'About James Quinlan: software engineer, amateur woodworker and dad in Richmond, VA. Founding engineer at Trove.'
 
 const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: PERSON }
 ---
@@ -17,15 +17,16 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainE
     <h1 class={styles.heading}>About</h1>
     <div class="bio">
       <p>
-        I'm James Quinlan. I'm a founding engineer at <a href="https://thetrove.io">Trove</a>, and
-        the rest of the time I make small things: games, toys, drawings, and this website, which
-        runs on one server that I look after myself.
+        I'm James Quinlan: software engineer, amateur woodworker and dad, in Richmond, VA. I'm
+        currently a founding engineer at <a href="https://thetrove.io">Trove</a>.
       </p>
       <p>
         Everything I've made that you can click on is listed below. The <a href="/blog">blog</a> is
         where I write about how it got made. If you want to hear when something new goes up, leave
         your email.
       </p>
+      <!-- The LinkedIn icon and the Trove logo go here once James sends them. -->
+      <p><a href="https://thetrove.io/u/james-quinlan">My Trove profile ↗</a></p>
     </div>
     <SignupForm />
     <h2>Things I've made</h2>
