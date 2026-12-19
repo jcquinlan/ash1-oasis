@@ -13,8 +13,18 @@ export const prerender = true
 
 // The same hashed files src/fridge/print-textures.js asks for. The build turns a
 // small file into a data: URL inside the code, which there is nothing to fetch for.
-const photos = Object.values(import.meta.glob<string>('../fridge/photos/*', { eager: true, query: '?url', import: 'default' }))
-  .filter(href => !href.startsWith('data:'))
+// A phone asks for the smaller copy in photos/phone/ where there is one. PHONE must
+// say the same as src/fridge/device.js, or a photo is fetched twice.
+const PHONE = '(pointer: coarse) and ((max-device-width: 599px) or (max-device-height: 599px))'
+const name = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+const small = new Map(Object.entries(import.meta.glob<string>('../fridge/photos/phone/*', { eager: true, query: '?url', import: 'default' }))
+  .map(([path, href]) => [name(path), href]))
+const photos: { href: string, media?: string }[] = Object.entries(import.meta.glob<string>('../fridge/photos/*', { eager: true, query: '?url', import: 'default' }))
+  .filter(([, href]) => !href.startsWith('data:'))
+  .flatMap(([path, href]) => {
+    const phone = small.get(name(path))
+    return phone ? [{ href, media: `not (${PHONE})` }, { href: phone, media: PHONE }] : [{ href }]
+  })
 
 const jsonLd = [
   { '@context': 'https://schema.org', ...PERSON },
@@ -25,7 +35,7 @@ const jsonLd = [
   <!-- The fridge needs its photos before it can show. Fetching them now, beside
        its code, saves waiting for the code to ask. -->
   <Fragment slot="head">
-    {photos.map(href => <link rel="preload" as="image" href={href} />)}
+    {photos.map(({ href, media }) => <link rel="preload" as="image" href={href} media={media} />)}
   </Fragment>
   <!-- Holds the page back while the fridge loads, and gives up on it after a while. -->
   <script is:inline>
