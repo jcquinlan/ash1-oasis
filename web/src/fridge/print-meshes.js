@@ -18,6 +18,7 @@ const CURL = {
   wedding: { warp: 0.24, corner: 0.08, at: [1, -1] },
   beanie:  { warp: 0.22, corner: 0.41, at: [-1, -1] },
   laugh:   { warp: 0.22, corner: 0.46, at: [1, -1] },
+  summer:  { warp: 0.18, corner: 0.36, at: [1, 1] },
 }
 
 export function buildPrints({ scene, lit, anisotropy }) {
