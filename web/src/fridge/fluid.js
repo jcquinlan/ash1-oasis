@@ -1,5 +1,4 @@
-// A small box of fluid, worked out on a coarse grid: enough for steam off a mug
-// or the ink in a fortune ball. It is the usual recipe: carry everything along
+// A small box of fluid, worked out on a coarse grid: enough for steam off a mug. It is the usual recipe: carry everything along
 // the flow, then take out whatever would squash the fluid, so that it swirls
 // instead. At these sizes a step costs less than drawing one magnet.
 //
@@ -55,10 +54,6 @@ export function fluid(W, H) {
           v[i] += dv * near
         }
     },
-    // The same shove everywhere: the whole box was moved.
-    jolt(du, dv) {
-      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { u[at(x, y)] += du; v[at(x, y)] += dv }
-    },
     // Ink let in at a place.
     drop(x, y, much, wide = 1.5) {
       for (let cy = Math.max(1, Math.floor(y - wide * 2)); cy <= Math.min(H - 2, y + wide * 2); cy++)
@@ -77,12 +72,6 @@ export function fluid(W, H) {
       carry(ink, ink0, u, v, dt)
       const keep = Math.exp(-thin * dt), ease = Math.exp(-slow * dt)
       for (let i = 0; i < N; i++) { ink[i] *= keep; u[i] *= ease; v[i] *= ease }
-    },
-    // How fast it is moving, on the whole.
-    stir() {
-      let sum = 0
-      for (let i = 0; i < N; i++) sum += Math.abs(u[i]) + Math.abs(v[i])
-      return sum / N
     },
   }
 }

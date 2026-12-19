@@ -28,7 +28,8 @@ try {
 } catch { /* unreadable or blocked: it starts where it starts */ }
 const tell = () => dispatchEvent(new Event('radio'))
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
-const level = () => LOUDEST * loud ** 2 * (0.4 + 0.6 * close)
+// From another page it is the same wherever on the fridge they were when they left.
+const level = () => LOUDEST * loud ** 2 * (walled ? 0.5 : 0.14 + 0.86 * close * close)
 
 function make() {
   const audio = new AudioContext(), player = new Audio()
@@ -86,7 +87,7 @@ function make() {
   dull.connect(room)
   room.connect(walls).connect(out)
   return {
-    audio, player, volume, scope, hiss, out, away, here, wall, speaker: low,
+    audio, player, volume, scope, hiss, out, away, here, wall, speaker: low, treble: high, walls: wet,
     retune(by) { station += by; cue() },
   }
 }
@@ -120,6 +121,7 @@ export const silenced = () => muted
 export function nextRoom(gone) {
   walled = gone
   if (!made) return
+  if (!made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.15)
   made.here.gain.setTargetAtTime(gone ? 0 : 1, made.audio.currentTime, 0.15)
   made.wall.gain.setTargetAtTime(gone ? WALL.gain : 0, made.audio.currentTime, 0.15)
 }
@@ -196,7 +198,12 @@ export function tune(by) {
 // How near the listener is, 0 for the far end of the kitchen and 1 for right beside it.
 export function near(by) {
   close = by
-  if (made && !made.player.paused) made.volume.gain.setTargetAtTime(level(), made.audio.currentTime, 0.3)
+  if (!made) return
+  const { audio, player, volume, treble, walls } = made
+  if (!player.paused) volume.gain.setTargetAtTime(level(), audio.currentTime, 0.3)
+  // From further off the top goes first, and more of what arrives has come off the walls.
+  treble.frequency.setTargetAtTime(900 + 2700 * by, audio.currentTime, 0.3)
+  walls.gain.setTargetAtTime(0.3 + 0.9 * (1 - by), audio.currentTime, 0.3)
 }
 // Fills `into` with the sound going out now. Returns whether there is any.
 export function hear(into) {
