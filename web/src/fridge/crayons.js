@@ -228,6 +228,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
   const keep = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(kept)) } catch { /* private window: it won't be kept */ } }
 
   let which = 'wide'                             // which layout of the fridge is up
+  let given = []                                 // lines the fridge starts with, under whatever a visitor adds. Putting everything back leaves these
   let door = null                                // the wax on the door itself
   const onThings = new Map()                     // and on each thing that has any, by id
   const pictures = new Map()                     // every print as it was before anyone drew on it
@@ -268,7 +269,7 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     door.wipe()
     for (const w of onThings.values()) w.wipe()
     onThings.clear()
-    for (const { c, on, p, l } of kept[which] ?? []) if (CRAYONS[c]) waxOn(on)?.line(CRAYONS[c][1], p, l)
+    for (const { c, on, p, l } of [...given, ...(kept[which] ?? [])]) if (CRAYONS[c]) waxOn(on)?.line(CRAYONS[c][1], p, l)
   }
 
   let held = null                                // which crayon is in the hand, by number
@@ -476,10 +477,12 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
   const lean = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
   return {
     // Lays out the wax for one layout of the fridge and redraws what was on it.
+    // `starting` is the drawing it comes with, in the same form as lines are kept.
     // top and bottom are how far up and down the fridge it reaches, in cm from
     // the gap between the doors.
-    spread(layout, { across, top, bottom }) {
+    spread(layout, { across, top, bottom }, starting = []) {
       putDown()
+      given = starting
       if (door) { scene.remove(door.film.mesh); door.film.dispose() }
       which = layout
       const tall = bottom - top, middle = (top + bottom) / 2, layer = ink(across, tall, 22, 'enamel'), f = film(lit, layer, across, tall)
@@ -527,6 +530,8 @@ export function crayons({ stage, scene, lit, rayAt, rayThrough, pick, surface, o
     // Puts the box on the floor.
     stand(x, y, floor) { box.position.set(x, y, floor) },
     drawn: () => (kept[which]?.length ?? 0) > 0,
+    // The lines a visitor has drawn on this layout, as they are kept.
+    lines: () => kept[which] ?? [],
     // The meshes of whichever crayon, or the box, is under that pointer. Null if neither is.
     under(e) { const part = onBox(e); return part === null ? null : partOf(part) },
     get out() { return held !== null },
