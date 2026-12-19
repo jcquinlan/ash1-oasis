@@ -3,9 +3,9 @@ import * as THREE from 'three'
 // Toy letters, cut flat out of thick white card with the colour printed on top,
 // like die-cut magnets. Each stroke is a list of points on a little grid:
 // x right, y up, 0 is the line the letters stand on.
-const CELL = 0.2                               // how finely an outline is traced: coarse enough to see the facets
-const STROKE = 0.62, BORDER = 0.3               // half a stroke's width, and the white card left showing around it
-const CARD = 0.4, PRINT = 0.12                  // how thick the card is, and the colour on it (any thinner and the card shows through from afar)
+const CELL = 0.15                              // how finely an outline is traced: coarse enough to see the facets
+const STROKE = 0.64, BORDER = 0.32              // half a stroke's width, and the white card left showing around it
+const CARD = 0.6, PRINT = 0.12                  // how thick the card is, and the colour on it (any thinner and the card shows through from afar)
 
 function arc(cx, cy, r, from, to, wide = 1) {
   const n = Math.ceil(Math.abs(to - from) / 12)
@@ -23,7 +23,7 @@ const STROKES = {
   b: [ring(), line(-1.6, 5.6, -1.6, 0.35)],
   c: [arc(0, 2, 1.6, 48, 312)],
   d: [ring(), line(1.6, 5.6, 1.6, 0.35)],
-  e: [line(-1.5, 1.95, 1.55, 1.95), arc(0, 2, 1.6, 0, 312)],
+  e: [line(-1.5, 1.8, 1.55, 1.8), arc(0, 2, 1.6, -6, 312)],
   f: [[...arc(1, 4.6, 1, 60, 180), [0, 3], [0, 0.35]], line(-1, 3.3, 1.1, 3.3)],
   g: [ring(), [[1.6, 3.7], [1.6, 1.6], [1.6, -0.3], ...arc(0.3, -0.5, 1.3, 0, -140)]],
   h: [line(0, 5.6, 0, 0.35), arch(0)],
