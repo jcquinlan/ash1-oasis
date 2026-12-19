@@ -107,18 +107,16 @@ function markHeld(id) {
 
 // ─── Arrangement ────────────────────────────────────────────────────────────
 function startingPlaces() {
-  const { places, freezer, name, letters } = layout()
-  const row = things.filter(t => t.id.startsWith('name-')), gap = 0.75 * letters
-  const total = row.reduce((sum, l) => sum + l.width + gap, -gap)
-  let x = -total / 2
-  const word = row.map((l, n) => {
-    const place = { x: x + l.width / 2, z: freezerZ(name.z) - l.middle + (1.9 + (n % 2 ? 0.25 : -0.2)) * letters, r: l.spec.r }
-    x += l.width + gap
-    return [l.id, place]
-  })
-  const up = Object.fromEntries(Object.entries(freezer).map(([id, p]) => [id, { ...p, z: freezerZ(p.z) }]))
-  const all = { ...up, ...places, ...Object.fromEntries(word) }
-  return Object.fromEntries(Object.entries(all).filter(([id]) => thing(id) || PRINTS.some(p => p.id === id)))
+  const { start, measured } = layout()
+  // A place on the freezer keeps its place on a freezer of another height.
+  const fitted = z => (z < 0 ? freezerZ((z - measured / 2) / freezerSpread(measured)) : z)
+  // The words take up more of a narrow door. Whatever was below them is squeezed
+  // into the room that is left, so that nothing ends up underneath.
+  const { text, textEnd } = layout(), was = fitted(textEnd), now = freezerZ(text) + intro.offsetHeight / view.scale, floor = -1.2
+  const clear = z => (now > was && z > was && z < 0 ? Math.min(floor, now + (z - was) * (floor - now) / (floor - was)) : z)
+  return Object.fromEntries(Object.entries(start)
+    .filter(([id]) => thing(id) || PRINTS.some(p => p.id === id))
+    .map(([id, p]) => [id, { ...p, z: clear(fitted(p.z)) }]))
 }
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {} } catch { /* unreadable or blocked: start from the default */ }
@@ -131,19 +129,21 @@ function remember(places) {
 }
 function arrange() {
   seen.clear()
+  Object.assign(over, { meshes: null, key: null, shown: 0 })      // what the line was around is about to be rebuilt
+  screen.outline(0, [])
   for (const t of things) scene.remove(t.object)
   things = buildThings()
   for (const t of things) scene.add(t.object)
   door = new Door(photos, things)
   const start = startingPlaces(), mine = saved[shape()]
-  const complete = mine && Object.keys(start).every(id => mine[id])
   // Only what this layout has: an older visit may remember things since removed.
-  const kept = complete && Object.fromEntries(Object.entries(mine).filter(([id]) => id in start))
-  door.arrange(kept ?? start)
+  // And anything added since goes where it starts, on top.
+  const kept = mine && { ...Object.fromEntries(Object.entries(mine).filter(([id]) => id in start)), ...Object.fromEntries(Object.entries(start).filter(([id]) => !mine[id])) }
+  door.arrange(kept || start)
   for (const t of [...photos, ...things]) for (const part of t.parts) part.visible = !door.items.get(t.id).away
   markHeld(null)
   marks.spread(shape(), { across: layout().across, top: phone.matches ? -37 : -41, bottom: layout().fridge + 10 })
-  putBack.hidden = !complete && !marks.drawn()
+  putBack.hidden = !mine && !marks.drawn()
   if (import.meta.env.DEV) window.photoDesk = { pile: door, camera, scene, renderer, wake }      // for poking at it
 }
 
@@ -167,7 +167,8 @@ function measure() {
 }
 // Where a place given from the middle of the freezer door is. Things sit a
 // little closer together on a short door.
-const freezerZ = z => view.top / 2 + z * Math.max(0.86, Math.min(1.2, -view.top / 30))
+const freezerSpread = top => Math.max(0.86, Math.min(1.2, -top / 30))
+const freezerZ = z => view.top / 2 + z * freezerSpread(view.top)
 
 // The camera leans a little toward the mouse, as a head would. Centimetres.
 // It only ever answers the hand, so Reduce Motion makes it smaller and keeps it.
@@ -245,7 +246,7 @@ function furnish() {
   kitchen = buildKitchen(view, lit)
   scene.add(kitchen.object)
   marks.stand(-view.width / 2 + (view.sideHandles ? 8.5 : 5.2), 5.5, view.bottom + 4.3)      // on the floor, in front of the kick plate
-  upTop.place({ radio: -2.7, mug: 6.1, shelf: view.top - 0.3 })      // together, in the middle
+  upTop.place({ radio: view.sideHandles ? -3.6 : -3.9, mug: view.sideHandles ? 8.2 : 6.8, shelf: view.top - 0.3 })      // together, in the middle
 }
 // The fridge changed size. Things nobody has touched go back to their places on
 // the new one; an arrangement someone made is only nudged to stay on the door.
@@ -298,6 +299,45 @@ function dress(power = 1) {
   marks.brighten(theme() === 'dark' ? 2.4 : 1)
 }
 
+// ─── What the mouse is over ─────────────────────────────────────────────────
+// Anything that answers a click gets a thin white line around it while the
+// mouse is on it. The line comes and goes quickly, and it is faint.
+const SHOWN = 0.75                                  // how strong the line gets, 0 to 1
+const over = { meshes: null, key: null, shown: 0 }
+function whatIsUnder(e) {
+  if (door.held || press || e.target.closest?.('a, button, input, #crayon-bar')) return null
+  const crayon = marks.under(e)
+  if (crayon) return { key: crayon[0], meshes: crayon }
+  if (marks.out) return null                          // with a crayon in the hand, everything else is something to draw on
+  const radio = upTop.under(e)
+  if (radio) return { key: radio[0], meshes: radio }
+  const id = door.pick(rayAt(e))?.id, it = id && (photos.find(p => p.id === id) ?? thing(id))
+  return it ? { key: id, meshes: it.parts } : null
+}
+function pointAt(e) {
+  const now = e && whatIsUnder(e)
+  if ((now?.key ?? null) === over.key) return
+  over.key = now?.key ?? null
+  if (now) {                                          // a new thing starts from nothing. The old one fades where it is
+    over.meshes = now.meshes
+    over.shown = 0
+    screen.outline(0, now.meshes)
+  }
+  wake(false)
+}
+function fading(dt) {                                // returns whether the line is still coming or going
+  const goal = over.key === null ? 0 : SHOWN
+  if (over.shown === goal) return false
+  over.shown += (goal - over.shown) * (1 - Math.exp(-dt * 16))
+  if (Math.abs(goal - over.shown) < 0.01) over.shown = goal
+  screen.outlineStrength(0, over.shown)
+  if (!over.shown) { over.meshes = null; screen.outline(0, []) }
+  return true
+}
+stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pointAt(e) })
+stage.addEventListener('pointerdown', () => pointAt(null))
+document.documentElement.addEventListener('mouseleave', () => pointAt(null))
+
 // ─── Googly eyes ────────────────────────────────────────────────────────────
 // An eye watches the mouse, or a finger moving something, while it is close by.
 const NOTICE = 6.5                                   // cm
@@ -347,7 +387,7 @@ function tick(now) {
   nudged = false
   const dt = Math.min(0.033, Math.max(0.001, (now - last) / 1000))
   last = now
-  const swaying = leaning(dt) | settling(dt)
+  const swaying = leaning(dt) | settling(dt) | fading(dt)
   if (door.held && press) {
     // Carrying something to the edge of the window scrolls along with it.
     const { clientX, clientY } = press.at, edge = press.touch ? 56 : 80
@@ -562,10 +602,15 @@ function switchRadio(on) {
   upTop.switch(on, sound.hear)
   radioSwitch.setAttribute('aria-pressed', on)
 }
+// Where the knobs were left is kept between visits. Whether it was on is not: a page may not start playing by itself.
+let knobs = {}
+try { knobs = JSON.parse(localStorage.getItem('fridge-radio')) || {} } catch { /* unreadable or blocked: they start where they start */ }
+knobs = sound.restore(knobs)
+const keepKnobs = () => { try { localStorage.setItem('fridge-radio', JSON.stringify(knobs)) } catch { /* private window: it won't be kept */ } }
 const upTop = onTop({
-  stage, scene, lit, rayAt, wake, onSwitch: switchRadio, volume: sound.VOLUME,
-  onVolume: v => { sound.volume(v); sound.click(0.25) },
-  onTune: by => { sound.tune(by); sound.click(0.5) },
+  stage, scene, lit, rayAt, wake, onSwitch: switchRadio, ...knobs,
+  onVolume: v => { sound.volume(v); sound.click(0.25); knobs.volume = +v.toFixed(3); keepKnobs() },
+  onTune: by => { sound.tune(by); sound.click(0.5); knobs.station += by; keepKnobs() },
 })
 radioSwitch.addEventListener('click', () => switchRadio(!upTop.on))
 
@@ -574,7 +619,7 @@ const soundToggle = document.getElementById('sound-toggle')
 function setSound(on) {
   sound.mute(!on)
   soundToggle.setAttribute('aria-pressed', on)
-  soundToggle.textContent = on ? 'Sound on' : 'Sound off'
+  soundToggle.querySelector('span').textContent = on ? 'Sound on' : 'Sound off'
   try { localStorage.setItem('fridge-sound', on ? 'on' : 'off') } catch { /* private window: it won't be kept */ }
 }
 soundToggle.addEventListener('click', () => setSound(soundToggle.getAttribute('aria-pressed') !== 'true'))
@@ -585,6 +630,7 @@ const waxRay = new THREE.Raycaster()
 const marks = crayons({
   stage, scene, lit, rayAt, wake,
   onChange: () => { putBack.hidden = false },
+  onTake: meshes => { screen.outline(1, meshes); screen.outlineStrength(1, 0.75); wake(false) },
   onDoor: (x, z) => Math.abs(x) <= view.width / 2 && z >= view.top && z <= view.bottom,
   press: (id, x, z) => door.press(door.items.get(id)?.sheet ? id : undefined, x, z),
   rayThrough: (x, z) => new THREE.Ray(camera.position.clone(), new THREE.Vector3(x, 0, z).sub(camera.position).normalize()),

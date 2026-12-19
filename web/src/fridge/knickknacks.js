@@ -146,6 +146,70 @@ function timer(lit) {
   }
 }
 
+// ─── Fortune ball ───────────────────────────────────────────────────────────
+// Seen from straight above: a black ball with a window in the top, and in the
+// window a die floating in dark ink. A tap sinks it and brings up another face.
+const ANSWERS = [
+  'Yes', 'Nope', 'Certainly', 'Not today', 'Probably', 'Doubtful', 'Go for it', 'Sleep on it', 'It is known', 'Ha. No.',
+  'Yes, weirdly', 'No, but nicely', 'Ask the moon', 'Outlook soft', 'Signs say soup', 'Ask again after coffee',
+  'The fridge says yes', 'Ask a googly eye', 'Unclear. Tap harder', 'Only on a Tuesday',
+]
+function eightBall(lit) {
+  const R = 2.1, WINDOW = R * 0.68, PX = 128
+  const dome = [[0, 0], [R * 0.96, 0], [R, 0.25], [R, 0.7], [R * 0.93, 1.1], [R * 0.78, 1.42], [WINDOW + 0.12, 1.62], [0, 1.62]].map(p => new THREE.Vector2(...p))
+  const body = solid(new THREE.LatheGeometry(dome, 20), lit(new THREE.MeshPhysicalMaterial({ color: '#0a090c', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 })))
+  const { map, ctx } = canvasTexture(1, 1, PX, () => {})
+  const glass = at(new THREE.Mesh(flat(new THREE.CircleGeometry(WINDOW, 20)), lit(new THREE.MeshStandardMaterial({ map, roughness: 0.3 }))), 0, 1.63, 0)
+  glass.receiveShadow = true
+  const rim = at(solid(new THREE.TorusGeometry(WINDOW, 0.07, 4, 20).rotateX(Math.PI / 2), lit(new THREE.MeshStandardMaterial({ color: '#3a3640' }))), 0, 1.63, 0)
+
+  let said = ANSWERS[Math.floor(Math.random() * ANSWERS.length)], next = null
+  let up = 1                                    // how far the die has risen to the glass, 0 to 1
+  let turn = 0.2, wobble = 0
+  function draw() {
+    ctx.fillStyle = '#070a1c'; ctx.fillRect(0, 0, 1, 1)
+    const rise = up * up * (3 - 2 * up)
+    ctx.save()
+    ctx.translate(0.5, 0.5)
+    ctx.rotate(turn + (1 - rise) * 0.9 + Math.sin(wobble * 9) * 0.05 * wobble)
+    ctx.scale(0.55 + 0.45 * rise, 0.55 + 0.45 * rise)
+    ctx.globalAlpha = rise
+    ctx.fillStyle = '#2f43c9'                    // the die's face, a triangle
+    ctx.beginPath(); ctx.moveTo(0, -0.46); ctx.lineTo(0.43, 0.3); ctx.lineTo(-0.43, 0.3); ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#eef0ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    const words = said.split(' '), lines = []
+    for (const w of words) {                     // short lines, widening toward the base
+      const last = lines.length - 1
+      if (last >= 0 && (lines[last] + ' ' + w).length <= 6 + last * 3) lines[last] += ' ' + w
+      else lines.push(w)
+    }
+    const tall = Math.min(0.17, 0.44 / lines.length)
+    ctx.font = `700 ${tall}px Inter, sans-serif`
+    lines.forEach((line, n) => ctx.fillText(line.toUpperCase(), 0, 0.1 + (n - (lines.length - 1) / 2) * tall * 1.1, 0.26 + n * 0.17 + (lines.length === 1 ? 0.2 : 0)))
+    ctx.restore()
+    map.needsUpdate = true
+  }
+  draw()
+  const object = group(body, glass, rim)
+  return {
+    object, width: R * 2, height: R * 2, thickness: 1.7,
+    // Shaken: this answer sinks, and another floats up.
+    tap() {
+      do next = ANSWERS[Math.floor(Math.random() * ANSWERS.length)]; while (next === said)
+    },
+    step(dt) {
+      if (next) {                                // sinking
+        up = Math.max(0, up - dt * 3.2)
+        if (!up) { said = next; next = null; turn = (Math.random() - 0.5) * 0.7; wobble = 1 }
+      } else if (up < 1) up = Math.min(1, up + dt * 1.5)
+      else if (wobble > 0) wobble = Math.max(0, wobble - dt * 0.9)
+      else return false
+      draw()
+      return true
+    },
+  }
+}
+
 // ─── Words ──────────────────────────────────────────────────────────────────
 function word(lit, { text }) {
   const H = 1.15, THICK = 0.42                 // cut from thick magnet sheet: a printed face on dark rubber
@@ -165,5 +229,5 @@ function word(lit, { text }) {
   return { object, width: W, height: H, thickness: THICK + 0.01 }
 }
 
-const BUILDERS = { googlyEye, timer, word }
+const BUILDERS = { googlyEye, timer, word, eightBall }
 export const buildKnickknack = (spec, lit) => BUILDERS[spec.kind](lit, spec)

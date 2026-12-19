@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { letterGeometry } from './letters.js'
+import { facing, painted } from './surfaces.js'
 
 // Magnets and letters. The door's face is the
 // plane y = 0 and everything stands out from it along y.
@@ -13,6 +14,28 @@ export function solid(geometry, material) {
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
+}
+
+// A sticky note with something written on it, `size` cm square, facing +y with
+// its middle at the origin. `lines` are written one under another.
+export function stickyNote(lit, lines, size = 3.4) {
+  const paper = painted(size, size, 44, ctx => {
+    ctx.fillStyle = '#f4dc5b'; ctx.fillRect(0, 0, size, size)
+    const shade = ctx.createLinearGradient(0, 0, 0, size)                  // it lifts a little at the bottom
+    shade.addColorStop(0, 'rgba(120, 90, 0, 0.16)'); shade.addColorStop(0.14, 'rgba(120, 90, 0, 0)'); shade.addColorStop(0.8, 'rgba(255, 255, 255, 0)'); shade.addColorStop(1, 'rgba(255, 255, 255, 0.22)')
+    ctx.fillStyle = shade; ctx.fillRect(0, 0, size, size)
+    ctx.fillStyle = '#27336e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    const tall = Math.min(size * 0.2, size * 0.78 / lines.length)
+    ctx.font = `italic 700 ${tall}px Georgia, serif`
+    lines.forEach((line, n) => {
+      ctx.save()
+      ctx.translate(size / 2, size / 2 + (n - (lines.length - 1) / 2) * tall * 1.12)
+      ctx.rotate((n % 2 ? 1 : -1) * 0.025)                                  // written by hand, in a hurry
+      ctx.fillText(line, 0, 0, size * 0.88)
+      ctx.restore()
+    })
+  })
+  return solid(facing(new THREE.BoxGeometry(size, 0.03, size), size, size), lit(new THREE.MeshStandardMaterial({ map: paper })))
 }
 
 export function buildMagnet({ kind, color }, lit) {
@@ -32,8 +55,11 @@ export function buildMagnet({ kind, color }, lit) {
 }
 
 export function buildLetter({ char, color, size = 1 }, lit) {
-  const { geometry, width, height, thickness, middle } = letterGeometry(char)
-  const mesh = solid(geometry, plastic(lit, color))
+  const { card, print, width, height, thickness, middle } = letterGeometry(char)
+  const mesh = solid(card, plastic(lit, '#f6f2e6'))
+  const face = solid(print, plastic(lit, color))
+  face.castShadow = false                        // the card under it casts the same shadow
+  mesh.add(face)
   mesh.scale.setScalar(size)
   return { mesh, width: width * size, height: height * size, thickness: thickness * size, middle: middle * size }
 }

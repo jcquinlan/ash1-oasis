@@ -1,0 +1,71 @@
+/* Frame of the public pages other than home: header, one column, footer. */
+
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 3.5rem;
+}
+
+/* The site name, each letter in the colour of its magnet on the fridge. */
+.wordmark {
+  font-size: 1.3125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Blocks, so Header.astro can hold each one's width while it scrambles. */
+.wordmark span {
+  display: inline-block;
+  text-align: center;
+}
+.wordmark span:nth-child(4n + 1) { color: var(--magnet-red); }
+.wordmark span:nth-child(4n + 2) { color: var(--magnet-yellow); }
+.wordmark span:nth-child(4n + 3) { color: var(--magnet-green); }
+.wordmark span:nth-child(4n + 4) { color: var(--magnet-blue); }
+
+.toggle {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+  padding: 2rem 1.5rem;
+  font-size: 0.875rem;
+  border-top: 1.5px solid var(--rule);
+}
+
+.footer a {
+  color: var(--quiet);
+}
+
+.footer a:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .main {
+    padding: 1.25rem 1.25rem 3rem;
+  }
+
+  .header {
+    padding-bottom: 2.25rem;
+  }
+}
