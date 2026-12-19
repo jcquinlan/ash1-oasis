@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { solid } from './models.js'
+import { solid, stickyNote } from './models.js'
 import { dice, facing, painted } from './surfaces.js'
 import { trackOnce } from '../scripts/analytics'
 
@@ -62,6 +62,10 @@ function crayonBox(lit) {
   lying.rotation.y = -Math.PI / 2 - 0.05        // on its side, not quite square to the floor
   lying.position.set(-H / 2, 0, -W / 2 - 0.1)
   box.add(lying)
+  const note = stickyNote(lit, ['absolutely', 'no drawing', 'on the', 'fridge'], 4.2)      // which is on the box, not the fridge
+  note.position.set(-0.9, D / 2 + 0.12, -4.9)
+  note.rotation.y = 0.1
+  box.add(note)
   for (const [n, x, y, turn] of SPILLED) {
     const [body, wrap] = crayonShape(), fallen = new THREE.Group()
     fallen.add(solid(body, mat({ color: CRAYONS[n][1] })), solid(wrap, mat({ color: '#f3ead2' })))

@@ -10,13 +10,13 @@ const LOUDEST = 0.5                           // with the knob all the way up. S
 export const VOLUME = 0.5                     // where the knob starts, 0 to 1
 
 let made = null, loud = VOLUME, close = 1, muted = false
+let station = Math.floor(Math.random() * Math.max(1, TRACKS.length))      // which track it is tuned to. It counts on past the last
 // How loud the music is: the knob, bent so its low end is fine, and how near the listener is.
 const level = () => LOUDEST * loud ** 1.5 * (0.4 + 0.6 * close)
 
 function make() {
   const audio = new AudioContext(), player = new Audio()
   player.preload = 'auto'
-  let station = Math.floor(Math.random() * TRACKS.length)
   const cue = () => { if (TRACKS.length) player.src = TRACKS[((station % TRACKS.length) + TRACKS.length) % TRACKS.length] }
   player.addEventListener('ended', () => { station++; cue(); player.play() })
   cue()
@@ -93,6 +93,12 @@ export function click(firm) {
 export function mute(to) {
   muted = to
   if (made) made.out.gain.setTargetAtTime(to ? 0 : 1, made.audio.currentTime, 0.02)
+}
+// Where the knobs were left on an earlier visit. Call it before anything plays.
+export function restore(kept) {
+  if (kept.volume >= 0 && kept.volume <= 1) loud = kept.volume
+  if (Number.isInteger(kept.station)) station = kept.station
+  return { volume: loud, station }
 }
 // The volume knob, 0 to 1.
 export function volume(to) {

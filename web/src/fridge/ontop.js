@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { solid } from './models.js'
+import { solid, stickyNote } from './models.js'
 import { facing, painted } from './surfaces.js'
 
 // What is on top of the fridge, up where you have to scroll to see it: a chunky
@@ -74,36 +74,65 @@ function radio(lit) {
   aerial.rotation.y = -0.42
   put(new THREE.SphereGeometry(0.2, 6, 4), chrome, W / 2 - 0.8 + Math.sin(0.42) * 8.5, -D + 0.8, -H - 0.3 - Math.cos(0.42) * 8.5)
 
-  // What the tube shows. Off: dark glass. On: the sound, drawn the way a scope
-  // draws it, each sweep fading as the next goes over it.
+  // Somebody has left a note on it.
+  const note = stickyNote(lit, ['click', 'for', 'music'], 2.9)
+  note.position.set(W / 2 - 1.75, 0.1, -H + 2.1)
+  note.rotation.y = -0.09
+  group.add(note)
+
+  // What the tube shows. Off, it idles: a slow figure of eight that keeps
+  // turning over, dim, with a bright spot running round it. On, it draws the
+  // sound, steadied the way a scope's trigger steadies it and smoothed so that
+  // it rolls, each sweep fading as the next goes over it.
   const ctx = canvas.getContext('2d'), wave = new Uint8Array(256)
-  let sweep = 0
-  function show(on, listen, dt) {
-    lamp.material.color.set(on ? '#ff5a36' : '#3a1410')
-    if (!on) {
-      ctx.fillStyle = '#0b1410'; ctx.fillRect(0, 0, SCREEN, SCREEN)
-      ctx.fillStyle = 'rgba(190, 230, 200, 0.08)'; ctx.beginPath(); ctx.ellipse(30, 26, 20, 12, -0.5, 0, 7); ctx.fill()      // the room, in the glass
-      picture.needsUpdate = true
-      return
-    }
-    sweep += dt
-    ctx.fillStyle = 'rgba(6, 26, 14, 0.32)'; ctx.fillRect(0, 0, SCREEN, SCREEN)
-    ctx.strokeStyle = 'rgba(70, 150, 90, 0.25)'; ctx.lineWidth = 1
+  const POINTS = 40, trace = new Float32Array(POINTS)
+  let sweep = 0, swell = 0
+  const grid = () => {
+    ctx.strokeStyle = 'rgba(70, 150, 90, 0.22)'; ctx.lineWidth = 1
     ctx.beginPath()
     for (let i = 1; i < 4; i++) { ctx.moveTo(i * SCREEN / 4, 0); ctx.lineTo(i * SCREEN / 4, SCREEN); ctx.moveTo(0, i * SCREEN / 4); ctx.lineTo(SCREEN, i * SCREEN / 4) }
     ctx.stroke()
-    const heard = listen?.(wave)
-    ctx.strokeStyle = '#8dffa6'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'
-    ctx.beginPath()
-    for (let i = 0; i < 64; i++) {
-      // With nothing coming in it idles: a slow wave, the way a scope left on does.
-      const v = heard ? (wave[i * 4] - 128) / 128 * 1.7 : Math.sin(i * 0.3 + sweep * 3) * 0.16 * Math.sin(sweep * 0.7 + i * 0.05)
-      ctx.lineTo(i * SCREEN / 63, SCREEN / 2 + Math.max(-1, Math.min(1, v)) * SCREEN * 0.36)
+  }
+  function show(on, listen, dt) {
+    lamp.material.color.set(on ? '#ff5a36' : '#3a1410')
+    sweep += dt
+    const heard = on && listen?.(wave)
+    ctx.fillStyle = `rgba(6, 22, 13, ${heard ? 0.2 : 0.14})`; ctx.fillRect(0, 0, SCREEN, SCREEN)
+    grid()
+    ctx.lineJoin = ctx.lineCap = 'round'
+    if (!heard) {
+      const at = t => [SCREEN / 2 + Math.sin(t * 2 + sweep * 0.31) * SCREEN * 0.3, SCREEN / 2 + Math.sin(t * 3) * SCREEN * 0.26]
+      ctx.strokeStyle = 'rgba(120, 235, 150, 0.2)'; ctx.lineWidth = 1.6
+      ctx.beginPath()
+      for (let i = 0; i <= 96; i++) ctx.lineTo(...at(i / 96 * Math.PI * 2))
+      ctx.stroke()
+      const [x, y] = at(sweep * 0.9)
+      ctx.fillStyle = on ? '#c9ffd6' : 'rgba(170, 255, 190, 0.8)'
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill()
+      picture.needsUpdate = true
+      return
     }
+    // Start each sweep where the sound crosses the middle going up, so it does not jump about.
+    let from = 0
+    for (let i = 1; i < 96; i++) if (wave[i - 1] < 128 && wave[i] >= 128) { from = i; break }
+    let loud = 0
+    for (let i = 0; i < POINTS; i++) {
+      let sum = 0
+      for (let k = 0; k < 4; k++) sum += wave[from + i * 4 + k] - 128
+      const v = sum / 4 / 128
+      loud += v * v
+      trace[i] += (v - trace[i]) * Math.min(1, dt * 9)           // it rolls toward the sound instead of snapping to it
+    }
+    swell += (Math.sqrt(loud / POINTS) - swell) * Math.min(1, dt * 4)
+    const gain = 0.3 / Math.max(0.12, swell)                      // quiet and loud passages fill about as much of the glass
+    ctx.strokeStyle = '#8dffa6'; ctx.lineWidth = 2.2
+    ctx.beginPath()
+    for (let i = 0; i < POINTS; i++) ctx.lineTo(i * SCREEN / (POINTS - 1), SCREEN / 2 + Math.max(-1, Math.min(1, trace[i] * gain)) * SCREEN * 0.34)
     ctx.stroke()
     picture.needsUpdate = true
   }
-  show(false)
+  ctx.fillStyle = '#06160d'; ctx.fillRect(0, 0, SCREEN, SCREEN)
+  show(false, null, 0)
   return { group, show, volume: knobs[0], tune: knobs[1] }
 }
 
@@ -196,8 +225,8 @@ const TURN = 0.022                            // radians a knob turns for each p
 // stage: what takes the pointer. rayAt(event): the ray under it. wake(): draw a
 // frame. onSwitch(on): the radio was switched, by a click on it. onVolume(v):
 // its volume knob was turned, to 0 for quietest up to 1. onTune(by): its tuning
-// knob was turned on by that many stations. `volume` is where the knob starts.
-export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5 }) {
+// knob was turned on by that many stations. `volume` and `station` are where the knobs start.
+export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTune, volume = 0.5, station: tuned = 0 }) {
   const set = radio(lit), cup = mug(lit), { wisps, uniforms } = steam()
   const caster = new THREE.Raycaster()
   wisps.position.set(0, 0.2, -cup.top - 4.9)
@@ -217,7 +246,7 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
     return !hit ? null : hit.parent === set.volume ? 'volume' : hit.parent === set.tune ? 'tune' : 'case'
   }
   // Clockwise is up. A knob turns the other way round from the way three.js counts.
-  let loud = volume, station = 0
+  let loud = volume, station = tuned
   const turnTo = () => { set.volume.rotation.y = -(loud - 0.5) * SWEEP; set.tune.rotation.y = 0.4 - station * NOTCH }
   turnTo()
   function setVolume(to) {
@@ -298,7 +327,7 @@ export function onTop({ stage, scene, lit, rayAt, wake, onSwitch, onVolume, onTu
       uniforms.uTime.value += dt * (gentle ? 0.5 : 1)
       uniforms.uThick.value = dim ? 0.26 : 0.5
       tag.visible = dim
-      if (on) set.show(true, listen, dt)
+      set.show(on, listen, dt * (gentle ? 0.5 : 1))
     },
   }
 }
