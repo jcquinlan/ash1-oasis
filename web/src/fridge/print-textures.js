@@ -7,6 +7,9 @@ import { PHONE } from './device.js'
 
 // Hashed by the build, so a changed photo is never served from an old cache.
 const FILES = import.meta.glob('./photos/*', { eager: true, query: '?url', import: 'default' })
+// A phone draws a photo no more than 520 pixels long (see ps2.js), so photos/phone/ has copies
+// that size under the same names. A photo without one there is fetched whole.
+const SMALL = PHONE ? import.meta.glob('./photos/phone/*', { eager: true, query: '?url', import: 'default' }) : {}
 
 const PX_PER_CM = PHONE ? 48 : 84                         // ps2.js shrinks the result further
 const PAPER = { instant: '#efede6', lustre: '#f3f0e8', glossy: '#f3f0e8', postcard: '#f6f2e6', torn: '#f3f0e8' }
@@ -39,7 +42,7 @@ function texture(canvas, anisotropy, colorSpace = THREE.NoColorSpace) {
 
 function load(file) {
   const image = new Image()
-  const url = FILES[`./photos/${file}`]
+  const url = SMALL[`./photos/phone/${file}`] ?? FILES[`./photos/${file}`]
   if (!url) throw new Error(`No photo at src/fridge/photos/${file}`)
   // Not image.decode(): that waits for as long as the tab is in the background.
   return new Promise((resolve, reject) => {

@@ -13,6 +13,7 @@ import * as sound from './radio-sound.js'
 import { Door } from './door.js'
 import { landingMark, lay } from './landing.js'
 import { PHONE } from './device.js'
+import { perfReadout } from './perf.js'
 import { PRINTS } from './prints.js'
 import { magnetOf, toWorld } from './pile.js'
 import { reliefOf } from './stacking.js'
@@ -36,6 +37,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap      // ps2.js does its own softening
 renderer.shadowMap.autoUpdate = false
 const screen = ps2Screen(renderer)
+const perf = new URLSearchParams(location.search).has('perf') && perfReadout(canvas)
 
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(30, 1, 10, 600)
@@ -424,6 +426,7 @@ function tick(now) {
   intro.style.left = `${words.x}px`
   if (phone.matches) corner.style.translate = `0 ${-Math.max(0, scrollY - home())}px`      // it would cover things further down
   screen.draw(scene, camera, stirred)
+  if (perf) perf()
   stirred = moving || !!door.held || !!playing
   if (!stirred && !swaying && unsaved) {
     remember(door.places())

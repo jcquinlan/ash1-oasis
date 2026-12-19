@@ -67,8 +67,10 @@ function outline(strokes, radius) {
   // The grid starts a little over a square out, never a whole one: its lines must not lie along a straight side of the letter.
   const x0 = Math.min(...xs) - radius - CELL * 1.37, y0 = Math.min(...ys) - radius - CELL * 1.37
   const nx = Math.ceil((Math.max(...xs) + radius - x0) / CELL) + 1, ny = Math.ceil((Math.max(...ys) + radius - y0) / CELL) + 1
-  // Above 0 is inside the letter.
-  const inside = (i, j) => radius - distance(strokes, x0 + i * CELL, y0 + j * CELL)
+  // Above 0 is inside the letter. Worked out once for each corner of the grid, since every square around it asks.
+  const field = new Float32Array((nx + 1) * (ny + 1))
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) field[i + j * (nx + 1)] = radius - distance(strokes, x0 + i * CELL, y0 + j * CELL)
+  const inside = (i, j) => field[i + j * (nx + 1)]
   // Where the edge crosses the grid line from corner a to corner b.
   const crossing = (a, b) => {
     const va = inside(...a), vb = inside(...b), t = va / (va - vb)

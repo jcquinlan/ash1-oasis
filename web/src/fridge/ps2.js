@@ -10,8 +10,11 @@ import { INVERSE_DISTANCE, plane, spot, widen } from './lighting.js'
 
 const LINES = 2160, FEWEST = 448              // picture height at best, and on a device that can't keep up
 const SLOW = 40                               // ms a frame. Browsers saving power draw every 33, which is fine
+const QUICK = 20                              // ms a frame with room to spare for a sharper picture
 const SHARPEST = PHONE ? 2.5 : 4     // pixels per page pixel. A phone's third one costs more than it shows
 const GLOW = 64                               // the glow picture's width
+const MIDDLING = 256                          // and the width of the copy it is blurred from
+const ROUGH = PHONE ? 4 : 5, FINE = PHONE ? 5 : 7      // shadow lookups across, for the quick look and the careful one
 
 // ─── Painted reflections ────────────────────────────────────────────────────
 // Each is what a ball of that stuff would look like: the middle faces you.
@@ -100,12 +103,12 @@ export function ps2({ sun, window, stove, themes }) {
             vec2 grade = 2. * slope.xy * here / ( slope.z + dot( c.xy * 2. - 1., slope.xy ) );
             #define LIT( o, lean ) step( inverseDistance( texture2D( map, c.xy + o ).r ), here + dot( grade, o ) + .035 * here * here + lean * slope.w * here * length( o ) )
             // Most of the picture is nowhere near a shadow's edge, and a coarse, strict look settles it.
-            for ( int i = 0; i < 25; i ++ ) { vec2 o = ( vec2( float( i % 5 ), float( i / 5 ) ) - 2. ) / 2. * spread * 1.15; lit += LIT( o, 0. ); }
-            if ( lit > 24.5 ) return 1.;
+            for ( int i = 0; i < ${ROUGH * ROUGH}; i ++ ) { vec2 o = ( vec2( float( i % ${ROUGH} ), float( i / ${ROUGH} ) ) / ${((ROUGH - 1) / 2).toFixed(1)} - 1. ) * spread * 1.15; lit += LIT( o, 0. ); }
+            if ( lit > ${ROUGH * ROUGH - 0.5} ) return 1.;
             lit = 0.;
             vec2 nudge = fract( 52.9829189 * fract( vec2( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ), dot( gl_FragCoord.yx, vec2( .06711056, .00583715 ) ) ) ) ) - .5;
-            for ( int i = 0; i < 49; i ++ ) { vec2 o = ( vec2( float( i % 7 ), float( i / 7 ) ) - 3. + nudge ) / 3.5 * spread; lit += LIT( o, .44 ); }
-            return lit / 49.;
+            for ( int i = 0; i < ${FINE * FINE}; i ++ ) { vec2 o = ( vec2( float( i % ${FINE} ), float( i / ${FINE} ) ) - ${(FINE - 1) / 2}. + nudge ) / ${(FINE / 2).toFixed(1)} * spread; lit += LIT( o, .44 ); }
+            return lit / ${FINE * FINE}.;
           }`)
         .replace('#include <lights_fragment_begin>', /* glsl */`
           float sunny = 1.; vec3 pane = vec3( 1. );
@@ -177,7 +180,9 @@ export function smallPhoto(map, bumps, longest = PHONE ? 520 : 840, steps = 72) 
 const FULL = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }'
 export function ps2Screen(renderer) {
   const target = (w, h, more) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...more })
-  const picture = target(4, 4, { depthBuffer: true, samples: devicePixelRatio >= 2 ? 2 : 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+  const picture = target(4, 4, { depthBuffer: true, samples: devicePixelRatio >= 2 ? 2 : 4 })
+  // The glow starts from a middling copy of the picture. Smaller and smaller copies of that one are cheap to make every frame; of the whole picture they are not.
+  const middling = target(MIDDLING, MIDDLING, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const tiny = [target(GLOW, GLOW), target(GLOW, GLOW)]
   const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false })
   const blur = pass(/* glsl */`
@@ -187,6 +192,14 @@ export function ps2Screen(renderer) {
       for ( int i = -3; i <= 3; i ++ ) sum += min( texture2D( tFrom, vUv + uStep * float( i ) ), 1. ) * ( 4. - abs( float( i ) ) );
       gl_FragColor = sum / 16.;
     }`, { tFrom: { value: null }, uStep: { value: new THREE.Vector2() } })
+  // Each pixel of the copy is the average of the patch of picture it covers, up to 8 pixels a side.
+  const shrink = pass(/* glsl */`
+    varying vec2 vUv; uniform sampler2D tFrom; uniform vec2 uStep;
+    void main() {
+      vec4 sum = vec4( 0. );
+      for ( int i = 0; i < 16; i ++ ) sum += texture2D( tFrom, vUv + ( vec2( float( i % 4 ), float( i / 4 ) ) - 1.5 ) * uStep );
+      gl_FragColor = sum / 16.;
+    }`, { tFrom: { value: picture.texture }, uStep: { value: new THREE.Vector2() } })
   const show = pass(/* glsl */`
     varying vec2 vUv; uniform sampler2D tPicture, tGlow; uniform float uGlow;
     void main() {
@@ -240,6 +253,7 @@ export function ps2Screen(renderer) {
   }
 
   let lines = LINES, late = []
+  let before = 0, content = false               // the size it was made sharper from, and whether it has stopped trying to be
   return {
     // Which meshes have a line around them: `kind` 0 for under the mouse, 1 for selected.
     outline(kind, meshes) {
@@ -259,19 +273,36 @@ export function ps2Screen(renderer) {
       edge.uniforms.uReach.value.set(WIDE / w, WIDE / h)
       const tall = Math.max(8, Math.round(GLOW * h / w))
       tiny.forEach(t => t.setSize(GLOW, tall))
+      middling.setSize(MIDDLING, tall * MIDDLING / GLOW)
+      shrink.uniforms.uStep.value.set(0.25 / middling.width, 0.25 / middling.height)
     },
     // Told how long each frame took. Returns true when it has settled for a
-    // smaller picture, and so needs resizing.
+    // smaller picture, or found it can afford a sharper one, and so needs resizing.
     keepUp(ms) {
-      if (ms > 3000 || lines === FEWEST) return false       // a pause, not a slow frame
+      if (ms > 3000) return false                   // a pause, not a slow frame
       late.push(ms)
       const waited = late.reduce((sum, t) => sum + t, 0)
       if (late.length < 24 && (late.length < 5 || waited < 1500)) return false
       const usual = late.sort((a, b) => a - b)[late.length >> 1]
       late = []
-      if (usual < SLOW) return false
-      const now = Math.min(renderer.domElement.width, renderer.domElement.height)
-      lines = Math.max(FEWEST, now * Math.max(0.4, Math.min(0.8, Math.sqrt(25 / usual))))      // the cost goes with the area
+      const now = Math.min(renderer.domElement.width, renderer.domElement.height), sharper = before
+      before = 0
+      if (usual >= SLOW) {
+        if (lines === FEWEST) return false
+        lines = Math.max(FEWEST, now * Math.max(0.4, Math.min(0.8, Math.sqrt(25 / usual))))      // the cost goes with the area
+        content = false
+        return true
+      }
+      // What slowed it may have passed: the first frames are slow anywhere, and so is a page behind another window.
+      if (lines === LINES || content) return false
+      if (usual < QUICK) {
+        before = lines
+        lines = Math.min(LINES, lines * 1.25)
+        return true
+      }
+      if (!sharper) return false
+      lines = sharper                           // the last step up cost it its smoothness, so that was the limit
+      content = true
       return true
     },
     // `stirred`: something has moved, so the shadows need working out again.
@@ -280,7 +311,8 @@ export function ps2Screen(renderer) {
       renderer.setRenderTarget(picture)
       renderer.render(scene, camera)
       const { tFrom, uStep } = blur.uniforms
-      tFrom.value = picture.texture; uStep.value.set(1 / tiny[0].width, 0); run(blur, tiny[0])
+      run(shrink, middling)
+      tFrom.value = middling.texture; uStep.value.set(1 / tiny[0].width, 0); run(blur, tiny[0])
       tFrom.value = tiny[0].texture; uStep.value.set(0, 1 / tiny[0].height); run(blur, tiny[1])
       run(show, null)
       drawOutlines(scene, camera)
